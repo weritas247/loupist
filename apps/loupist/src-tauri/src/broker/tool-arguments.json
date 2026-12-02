@@ -1,0 +1,769 @@
+[
+  {
+    "name": "dataset_import",
+    "method": "dataset.import",
+    "args": {
+      "path": "notes/report.csv"
+    }
+  },
+  {
+    "name": "chat_history",
+    "method": "chat.history",
+    "args": {
+      "card_id": "handoff-fixture",
+      "offset": 0
+    }
+  },
+  {
+    "name": "interface_labels",
+    "method": "interface.labels",
+    "args": {
+      "keys": [
+        "world"
+      ]
+    }
+  },
+  {
+    "name": "workspace_capture",
+    "method": "workspace.capture",
+    "args": {
+      "path": "notes/report.csv"
+    }
+  },
+  {
+    "name": "pasted_capture",
+    "method": "pasted.capture",
+    "args": {
+      "text": "솔숲식품은 2025-03-12 현재 수주잔고 수치가 184.6이고 단위는 십억 원이라고 알렸다.",
+      "url": "https://fictional.example/solsup/backlog-2025",
+      "publisher": "솔숲식품"
+    }
+  },
+  {
+    "name": "run_python",
+    "method": "python.run",
+    "args": {
+      "code": "print(\"한국어 日本語 🙂\")\n"
+    }
+  },
+  {
+    "name": "script_save",
+    "method": "script.save",
+    "args": {
+      "name": "price-band",
+      "summary": "Print the price band",
+      "args": {
+        "band_percent": {
+          "default": 5,
+          "description": "Price band as a percentage"
+        }
+      },
+      "code": "import loupist\nprint(loupist.args['band_percent'])\n"
+    }
+  },
+  {
+    "name": "script_list",
+    "method": "script.list",
+    "args": {
+      "query": "price band"
+    }
+  },
+  {
+    "name": "script_read",
+    "method": "script.read",
+    "args": {
+      "name": "price-band",
+      "version": 1
+    }
+  },
+  {
+    "name": "connection_setup",
+    "method": "connection.setup",
+    "args": {
+      "id": "research"
+    }
+  },
+  {
+    "name": "world_search",
+    "method": "world.search",
+    "args": {
+      "query": "research"
+    }
+  },
+  {
+    "name": "world_read",
+    "method": "world.read",
+    "args": {
+      "scope": "source",
+      "recordId": "rec_00000000000000000000000000000000"
+    }
+  },
+  {
+    "name": "world_changes",
+    "method": "world.changes",
+    "args": {
+      "since": "2026-01-01",
+      "axis": "recorded"
+    }
+  },
+  {
+    "name": "source_save",
+    "method": "source.save",
+    "args": {
+      "result_ref": "result:00000000000000000000000000000000",
+      "title": "한국어 日本語 🙂",
+      "coverage": "included_full"
+    }
+  },
+  {
+    "name": "note_save",
+    "method": "note.save",
+    "args": {
+      "workingNote": {
+        "title": "한국어 日本語 🙂",
+        "markdown": "research",
+        "changeSummary": "research",
+        "expectedResearchId": "research"
+      }
+    }
+  },
+  {
+    "name": "journal_save",
+    "method": "journal.save",
+    "args": {
+      "judgment": "research"
+    }
+  },
+  {
+    "name": "journal_review",
+    "method": "journal.review",
+    "args": {
+      "readRef": "rdg_00000000000000000000000000000000",
+      "outcome": {
+        "observed": 1,
+        "observedAt": "2026-10-21"
+      },
+      "sourceReads": []
+    }
+  },
+  {
+    "name": "principle_save",
+    "method": "principle.save",
+    "args": {
+      "statement": "research"
+    }
+  },
+  {
+    "name": "lens_file",
+    "method": "lens.file",
+    "args": {
+      "pages": [
+        {
+          "page": {
+            "recordId": "rec_00000000000000000000000000000000"
+          },
+          "ops": [
+            {
+              "op": "put",
+              "key": "facts",
+              "heading": "research",
+              "markdown": "research",
+              "role": "fact",
+              "asOf": "2026-04-01"
+            }
+          ]
+        }
+      ],
+      "rationale": "research"
+    }
+  },
+  {
+    "name": "world_schema_update",
+    "method": "world_schema.update",
+    "args": {}
+  },
+  {
+    "name": "loupist_setup",
+    "method": "loupist.setup",
+    "args": {
+      "follow": [
+        {
+          "name": "NVIDIA"
+        }
+      ]
+    }
+  },
+  {
+    "name": "lens_search",
+    "method": "lens.search",
+    "args": {
+      "query": "research"
+    }
+  },
+  {
+    "name": "lens_read",
+    "method": "lens.read",
+    "args": {
+      "recordId": "rec_00000000000000000000000000000000"
+    }
+  },
+  {
+    "name": "world_job",
+    "method": "world.job",
+    "args": {}
+  },
+  {
+    "name": "conversation_memory",
+    "method": "conversation.memory",
+    "args": {
+      "action": "search"
+    }
+  },
+  {
+    "name": "asset_page_read",
+    "method": "asset.page_read",
+    "args": {
+      "asset": "AAPL"
+    }
+  },
+  {
+    "name": "thesis_update",
+    "method": "thesis.update",
+    "args": {
+      "assetId": "ast_0000000000000000",
+      "evidence": [
+        "research"
+      ]
+    }
+  },
+  {
+    "name": "run_results_list",
+    "method": "run.results.list",
+    "args": {}
+  },
+  {
+    "name": "ask_user",
+    "method": "user.ask",
+    "args": {
+      "question": "Which period?",
+      "options": [
+        {
+          "label": "Example 1"
+        },
+        {
+          "label": "Example 1"
+        }
+      ]
+    }
+  },
+  {
+    "name": "research_open",
+    "method": "research.open",
+    "args": {
+      "title": "한국어 日本語 🙂",
+      "question": "Which period?",
+      "requestKey": "research"
+    }
+  },
+  {
+    "name": "bot_memory",
+    "method": "bot.memory",
+    "args": {
+      "changes": [
+        {
+          "action": "remember"
+        }
+      ]
+    }
+  },
+  {
+    "name": "worldbank_series",
+    "method": "worldbank.series",
+    "args": {
+      "economy": "res",
+      "indicator": "research",
+      "start_year": 1900,
+      "end_year": 1900
+    }
+  },
+  {
+    "name": "defillama_read",
+    "method": "defillama.read",
+    "args": {
+      "route": "protocol",
+      "id": "research"
+    }
+  },
+  {
+    "name": "krx_daily_quote",
+    "method": "krx.daily_quote",
+    "args": {
+      "symbol": "005930"
+    }
+  },
+  {
+    "name": "kis_operation_search",
+    "method": "kis.operation_search",
+    "args": {
+      "query": "research"
+    }
+  },
+  {
+    "name": "kis_symbol_lookup",
+    "method": "kis.symbol_lookup",
+    "args": {
+      "query": "삼성전자"
+    }
+  },
+  {
+    "name": "kis_dividend_calendar",
+    "method": "kis.dividend_calendar",
+    "args": {
+      "start": "2026-01-01",
+      "end": "2026-06-01",
+      "symbol": "005930"
+    }
+  },
+  {
+    "name": "kis_read",
+    "method": "kis.read",
+    "args": {
+      "operation_id": "domestic_stock.inquire_price",
+      "params": {
+        "FID_COND_MRKT_DIV_CODE": "J",
+        "FID_INPUT_ISCD": "005930"
+      }
+    }
+  },
+  {
+    "name": "dart_company_lookup",
+    "method": "dart.company_lookup",
+    "args": {
+      "query": "research"
+    }
+  },
+  {
+    "name": "dart_filing_search",
+    "method": "dart.filing_search",
+    "args": {
+      "company": "005930",
+      "start": "2025-01-01",
+      "end": "2025-12-31",
+      "limit": 1
+    }
+  },
+  {
+    "name": "dart_filing_read",
+    "method": "dart.filing_read",
+    "args": {
+      "rcept_no": "20260318000001"
+    }
+  },
+  {
+    "name": "dart_major_report",
+    "method": "dart.major_report",
+    "args": {
+      "company": "005930",
+      "kind": "rights_offering",
+      "start": "2025-01-01",
+      "end": "2025-12-31"
+    }
+  },
+  {
+    "name": "dart_ownership",
+    "method": "dart.ownership",
+    "args": {
+      "company": "005930",
+      "kind": "major_holders"
+    }
+  },
+  {
+    "name": "dart_dividends",
+    "method": "dart.dividends",
+    "args": {
+      "company": "005930",
+      "year": 2015
+    }
+  },
+  {
+    "name": "dart_report_items",
+    "method": "dart.report_items",
+    "args": {
+      "company": "005930",
+      "kind": "auditor",
+      "fiscal_year": 2025,
+      "report_period": "annual"
+    }
+  },
+  {
+    "name": "dart_financials",
+    "method": "dart.financials",
+    "args": {
+      "company": "005930",
+      "fiscal_year": 2024,
+      "report_period": "annual",
+      "basis": "consolidated"
+    }
+  },
+  {
+    "name": "web_search",
+    "method": "web.search",
+    "args": {
+      "query": "research"
+    }
+  },
+  {
+    "name": "web_fetch",
+    "method": "web.fetch",
+    "args": {
+      "url": "https://example.com/report"
+    }
+  },
+  {
+    "name": "artifact_list",
+    "method": "artifact.list",
+    "args": {}
+  },
+  {
+    "name": "artifact_read",
+    "method": "artifact.read",
+    "args": {
+      "artifact_id": "artifact-1"
+    }
+  },
+  {
+    "name": "artifact_publish",
+    "method": "artifact.publish",
+    "args": {
+      "mode": "create",
+      "title": "한국어 日本語 🙂",
+      "payload": {
+        "kind": "markdown",
+        "schema": "loupist-markdown/1",
+        "markdown": "A note.\n\tSecond line."
+      }
+    }
+  },
+  {
+    "name": "chart_query",
+    "method": "chart.query",
+    "args": {
+      "artifact_id": "artifact-1",
+      "revision": 1
+    }
+  },
+  {
+    "name": "chart_publish",
+    "method": "chart.publish",
+    "args": {
+      "mode": "create",
+      "title": "Prices",
+      "view": {
+        "kind": "line",
+        "x": "date",
+        "y": "close"
+      },
+      "dataset": {
+        "from_dataset": {
+          "dataset_id": "dataset-1",
+          "revision": 1,
+          "rows_pointer": "/data/rows",
+          "columns": [
+            {
+              "id": "date",
+              "label": "Date",
+              "kind": "date",
+              "pointer": "/date"
+            },
+            {
+              "id": "close",
+              "label": "Close",
+              "kind": "number",
+              "pointer": "/close"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "grid_publish",
+    "method": "grid.publish",
+    "args": {
+      "mode": "create",
+      "layout": "assets",
+      "title": "한국어 日本語 🙂",
+      "rows": [
+        {
+          "symbol": "AAPL",
+          "market": "NASDAQ",
+          "label": "Apple"
+        },
+        {
+          "symbol": "MSFT",
+          "market": "NASDAQ",
+          "label": "Microsoft"
+        }
+      ],
+      "columns": [
+        {
+          "id": "revenue",
+          "label": "Revenue",
+          "unit": "amount"
+        }
+      ],
+      "cells": [
+        [
+          {
+            "empty": "not_checked"
+          }
+        ],
+        [
+          {
+            "empty": "not_checked"
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "name": "dataset_describe",
+    "method": "dataset.describe",
+    "args": {
+      "dataset_id": "dataset-1",
+      "revision": 1
+    }
+  },
+  {
+    "name": "dataset_query",
+    "method": "dataset.query",
+    "args": {
+      "dataset_id": "dataset-1",
+      "revision": 1
+    }
+  },
+  {
+    "name": "dataset_export",
+    "method": "dataset.export",
+    "args": {
+      "dataset_id": "dataset-1",
+      "revision": 1,
+      "path": "notes/report.csv",
+      "format": "json"
+    }
+  },
+  {
+    "name": "calculate",
+    "method": "calculation.run",
+    "args": {
+      "operation": "percent_change",
+      "inputs": {
+        "start": 100,
+        "end": 110
+      }
+    }
+  },
+  {
+    "name": "schedule_list",
+    "method": "schedule.list",
+    "args": {}
+  },
+  {
+    "name": "trigger_save",
+    "method": "trigger.save",
+    "args": {
+      "prompt": "Report the move.",
+      "terms": "A followed price moved",
+      "when_met_summary": "Tell me which price moved",
+      "template": "price-band",
+      "template_params": {
+        "band_percent": 5
+      }
+    }
+  },
+  {
+    "name": "schedule_read",
+    "method": "schedule.read",
+    "args": {
+      "task_id": "task-1"
+    }
+  },
+  {
+    "name": "schedule_create",
+    "method": "schedule.create",
+    "args": {
+      "request_key": "review",
+      "title": "한국어 日本語 🙂",
+      "prompt": "research",
+      "schedule": {
+        "kind": "once",
+        "at": "research"
+      },
+      "session_mode": "fresh",
+      "status": "active",
+      "event_date": {
+        "date": "2027-02-11",
+        "precision": "estimated"
+      }
+    }
+  },
+  {
+    "name": "learning_program_save",
+    "method": "learning_program.save",
+    "args": {
+      "request_key": "track",
+      "title": "한국어 日本語 🙂",
+      "preset": "market",
+      "slots": {
+        "market": "Bolsa de Valores de Lisboa"
+      },
+      "schedule": {
+        "kind": "weekly",
+        "days": [1, 2, 3, 4, 5],
+        "hour": 6,
+        "minute": 30,
+        "timezone": "UTC"
+      },
+      "depth": "standard",
+      "scope": {
+        "connections": "all_enabled",
+        "web": true
+      },
+      "keeps": {
+        "sources": true,
+        "lens": true,
+        "asset_reads": false
+      },
+      "report": "when_new",
+      "delivery": {
+        "to": "bot"
+      }
+    }
+  },
+  {
+    "name": "learning_handoff",
+    "method": "learning_program.handoff",
+    "args": {
+      "request": "한국어 日本語 🙂 Keep learning about port volumes in Rotterdam and Santos.",
+      "subjects": [
+        {
+          "name": "Porto de Santos"
+        }
+      ]
+    }
+  },
+  {
+    "name": "schedule_handoff",
+    "method": "schedule.handoff",
+    "args": {
+      "request_key": "review",
+      "title": "한국어 日本語 🙂",
+      "prompt": "research"
+    }
+  },
+  {
+    "name": "schedule_briefing",
+    "method": "schedule.briefing",
+    "args": {
+      "schedule": {
+        "kind": "once",
+        "at": "research"
+      },
+      "enabled": true
+    }
+  },
+  {
+    "name": "schedule_update",
+    "method": "schedule.update",
+    "args": {
+      "task_id": "task-1",
+      "expected_revision": 1,
+      "title": "New title"
+    }
+  },
+  {
+    "name": "schedule_set_status",
+    "method": "schedule.set_status",
+    "args": {
+      "task_id": "task-1",
+      "expected_revision": 1,
+      "status": "active"
+    }
+  },
+  {
+    "name": "schedule_delete",
+    "method": "schedule.delete",
+    "args": {
+      "task_id": "task-1",
+      "expected_revision": 1
+    }
+  },
+  {
+    "name": "schedule_run_now",
+    "method": "schedule.run_now",
+    "args": {
+      "task_id": "task-1"
+    }
+  },
+  {
+    "name": "schedule_stop",
+    "method": "schedule.stop",
+    "args": {
+      "task_id": "task-1",
+      "run_id": "run-1"
+    }
+  },
+  {
+    "name": "fx_rate",
+    "method": "fx.rate",
+    "args": {
+      "from": "EUR",
+      "to": "USD"
+    }
+  },
+  {
+    "name": "asset_lookup",
+    "method": "asset.lookup",
+    "args": {
+      "query": "NVIDIA"
+    }
+  },
+  {
+    "name": "price_read_save",
+    "method": "price_read.save",
+    "args": {
+      "assetId": "ast_0000000000000000",
+      "citation_url": "#evidence-ev_00000000000000000000000000000000",
+      "fields": {
+        "value": "/price",
+        "date": "/date"
+      }
+    }
+  },
+  {
+    "name": "schedule_quiet",
+    "method": "schedule.quiet",
+    "args": {}
+  },
+  {
+    "name": "bot_offer",
+    "method": "bot.offer",
+    "args": {
+      "preset": "filings-and-results",
+      "asset_id": "ast_0123456789abcdef",
+      "reason": "Results are due within two weeks and nothing checks them."
+    }
+  },
+  {
+    "name": "ask_later",
+    "method": "bot.ask_later",
+    "args": {
+      "question": "Which listing did you mean?",
+      "options": [
+        { "label": "The common stock" },
+        { "label": "The ADR" }
+      ],
+      "recommended": 0
+    }
+  }
+]

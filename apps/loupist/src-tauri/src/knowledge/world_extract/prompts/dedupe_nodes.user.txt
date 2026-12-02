@@ -1,0 +1,52 @@
+
+<PREVIOUS MESSAGES>
+{{previous_episodes}}
+</PREVIOUS MESSAGES>
+
+<CURRENT MESSAGE>
+{{episode_content}}
+</CURRENT MESSAGE>
+
+<ENTITIES>
+{{extracted_nodes}}
+</ENTITIES>
+
+<EXISTING ENTITIES>
+{{existing_nodes}}
+</EXISTING ENTITIES>
+
+Each of the above ENTITIES was extracted from the CURRENT MESSAGE.
+For each entity, determine if it is a duplicate of any EXISTING ENTITY.
+Entities should only be considered duplicates if they refer to the *same real-world object or concept*.
+An EXISTING ENTITY may list `spellings`, other names it is known by, and `codes`, its identifying codes.
+
+NEVER mark entities as duplicates if:
+- They are related but distinct.
+- They have similar names or purposes but refer to separate instances or concepts.
+
+Task:
+ENTITIES contains {{count}} entities with IDs 0 through {{last_index}}.
+Your response MUST include EXACTLY {{count}} resolutions with IDs 0 through {{last_index}}. Do not skip or add IDs.
+
+For every entity, provide:
+- `id`: integer id from ENTITIES
+- `name`: the best full name for the entity (preserve the original name unless a duplicate has a more complete name)
+- `duplicate_candidate_id`: the `candidate_id` of the EXISTING ENTITY that is the best duplicate match, or -1 if there is no duplicate
+
+<EXAMPLE>
+ENTITY: "Aldera" (Organization)
+EXISTING ENTITIES: [{"candidate_id": 0, "name": "Aldera Power Inc.", "entity_types": ["Organization"], "summary": "Aldera Power makes silicon carbide power modules."}]
+Result: duplicate_candidate_id = 0 (the short name the message uses for the same company)
+
+ENTITY: "SiC power modules" (Product)
+EXISTING ENTITIES: [{"candidate_id": 0, "name": "silicon carbide power modules", "entity_types": ["Product"]}, {"candidate_id": 1, "name": "silicon carbide wafers", "entity_types": ["Product"]}]
+Result: duplicate_candidate_id = 0 (same product, abbreviated name)
+
+ENTITY: "Meridian" (Product)
+EXISTING ENTITIES: [{"candidate_id": 0, "name": "Meridian", "entity_types": ["Organization"], "summary": "Meridian is a freight forwarder."}]
+Result: duplicate_candidate_id = -1 (same name but distinct real-world things)
+
+ENTITY: "Aldera Power Europe" (Organization)
+EXISTING ENTITIES: [{"candidate_id": 0, "name": "Aldera Power Inc.", "entity_types": ["Organization"], "summary": "Aldera Power makes silicon carbide power modules."}]
+Result: duplicate_candidate_id = -1 (a subsidiary is related to its parent but is a separate company)
+</EXAMPLE>

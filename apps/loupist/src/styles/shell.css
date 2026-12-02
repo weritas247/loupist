@@ -1,0 +1,360 @@
+/*
+ * The shell: a full-height sidebar beside the page column. The sidebar starts with the
+ * Loupist; each page starts with one 56 px header. On macOS the native window controls
+ * sit over the sidebar's first row (tauri.conf.json places them at x 12, y 22).
+ */
+.app-shell {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  min-height: 0;
+  /* Clip, not hidden: a hidden overflow can still be scrolled by script (scrollIntoView),
+     which once slid the whole window up when a page overflowed. */
+  overflow: hidden;
+  overflow: clip;
+  flex-direction: column;
+  /* The row the native window controls use; zero where the platform draws its own title bar. */
+  --gg-titlebar-height: 0px;
+  --gg-header-height: 56px;
+  background: var(--gg-color-bg-app);
+  -webkit-user-select: none;
+  user-select: none;
+}
+html[data-desktop-platform="macos"] .app-shell {
+  /* Twice the traffic-light center. */
+  --gg-titlebar-height: 44px;
+}
+.app-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+}
+/* The desktop sidebar shows from the window minimum (700 px), below the kit's 768 px default. */
+.app-body > [data-slot="sidebar"]:not([data-mobile="true"]) { display: block; }
+/* Anchor the sidebar to the body, so it runs the full height of the window. */
+.app-body [data-slot="sidebar-container"] {
+  display: flex;
+  position: absolute;
+  inset-block: 0;
+  height: auto;
+}
+.app-body [data-slot="sidebar-inner"] {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/*
+ * Selection is opt-in so a drag that starts on layout chrome cannot create a
+ * document-wide selection. Keep authored prose and editable fields selectable.
+ */
+.app-shell :is(
+  input,
+  textarea,
+  [contenteditable="true"],
+  .message-content,
+  .chat-execution-detail,
+  .artifact-markdown,
+  .artifact-source,
+  .workspace-evidence,
+  .workspace-file-content,
+  .knowledge-passage,
+  .source-reader
+) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.app-shell :is(button, summary, [role="button"], [role="tab"]) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The announcer after the shell is no place for a drag past the composer to end. */
+[data-panel-announcement] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.app-shell :is(img, svg) {
+  -webkit-user-drag: none;
+}
+
+/* A search field's clear control is the app's own button beside it. WebKit's cancel button would sit on top of it,
+   so the native cancel and decoration never draw; Escape still clears a search field. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.app-frame {
+  flex: 1 1 0;
+  width: 0;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--gg-color-bg-app);
+}
+
+/* Page header: who or what the page is, and at most two actions. */
+.app-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--gg-space-3);
+  min-width: 0;
+  height: var(--gg-header-height);
+  padding: 0 var(--gg-space-5);
+  border-bottom: 1px solid var(--gg-color-border-subtle);
+  background: var(--gg-color-bg-app);
+}
+.app-header-space { flex: 1 1 auto; align-self: stretch; min-width: 0; }
+.app-header-back { flex: none; margin-left: calc(var(--gg-space-2) * -1); color: var(--gg-color-text-secondary); }
+.app-header-title-row { display: inline-flex; align-items: center; gap: var(--gg-space-2); min-width: 0; }
+.app-header-title { min-width: 0; overflow: hidden; color: var(--gg-color-text-primary); font-size: var(--gg-text-reading); font-weight: var(--gg-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.app-header-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.app-header-who-text { display: grid; min-width: 0; line-height: 1.25; }
+.app-header-who-text strong { overflow: hidden; color: var(--gg-color-text-primary); font-size: var(--gg-text-body); font-weight: var(--gg-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.app-header-who-text small { overflow: hidden; color: var(--gg-color-text-tertiary); font-size: var(--gg-text-meta); text-overflow: ellipsis; white-space: nowrap; }
+.app-header-who-text .scheduled-session-origin { white-space: normal; }
+.scheduled-session-origin > button { max-width: 100%; text-align: start; }
+.app-header-status-dot { flex: none; width: 7px; height: 7px; border-radius: var(--gg-radius-full); background: var(--gg-color-accent); }
+.app-header-status-dot[data-state="background"] { background: var(--gg-color-text-tertiary); }
+.app-header-actions { display: inline-flex; flex: none; align-items: center; gap: var(--gg-space-2); }
+.app-header-splits { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+.app-header-divider { flex: none; width: 1px; height: 16px; background: var(--gg-color-border-subtle); }
+/* Activity and the two splits read pressed while their sheet or split is open. */
+.app-header :is(.header-panel-toggle, .header-workspace-split, .header-standing) { flex: none; color: var(--gg-color-text-secondary); }
+.app-header :is(.header-panel-toggle, .header-workspace-split)[aria-pressed="true"] { background: var(--gg-color-bg-selected); color: var(--gg-color-text-primary); }
+.app-header-sidebar-trigger { flex: none; margin-inline-start: calc(var(--gg-space-2) * -1); }
+/* Below the minimum window the sidebar is a drawer: the header clears the native controls itself. */
+/* token-exception: breakpoint; vars unsupported in query conditions */
+@media (max-width: 639px) {
+  html[data-desktop-platform="macos"] .app-header { padding-inline-start: 80px; }
+  .app-header { gap: var(--gg-space-2); padding-inline-end: var(--gg-space-3); }
+}
+
+/* The Loupist's face: one size per place, set on the wrapper. */
+.loupist-header-avatar { display: inline-flex; position: relative; flex: none; }
+
+/* Reference-backed research workspace shell */
+.view-error {
+  display: flex;
+  flex: 1;
+  min-height: 280px;
+  height: 100%;
+  padding: var(--gg-space-7);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gg-space-3);
+  text-align: center;
+  background: var(--gg-color-bg-app);
+}
+
+.view-error h1 { margin: 0; font-size: var(--gg-text-heading); font-weight: var(--gg-weight-semibold); }
+.view-error p { max-width: 440px; margin: 0 0 var(--gg-space-2); color: var(--gg-color-text-secondary); line-height: 1.6; }
+
+.app-selection-error {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--gg-space-2);
+  padding: 10px var(--gg-space-4);
+  border-bottom: 1px solid var(--gg-color-border-subtle);
+  background: var(--gg-color-warning-soft);
+  color: var(--gg-color-text-primary);
+  font-size: var(--gg-text-meta);
+}
+.app-selection-error p { flex: 1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.app-selection-error button { flex-shrink: 0; }
+/* A failed Show file or Save a copy… reads on its own line under the notice. */
+.legacy-holdings-notice { flex-wrap: wrap; }
+/* A finished export is good news: the calm bar surface, not the warning tint the failed state keeps. */
+.app-selection-error[data-legacy-holdings="exported"] { background: var(--gg-color-bg-sunken); }
+.app-selection-error .legacy-holdings-notice-error { flex: 1 0 100%; color: var(--gg-color-negative); }
+/* While Show file or Save a copy… runs on either surface, its actions read as busy. */
+.legacy-holdings-action[aria-disabled="true"] { cursor: default; opacity: .5; }
+
+/*
+ * Radix dialogs portal to body, so their default 50% anchor targets the full
+ * window. On desktop, center them in the content area beside the open sidebar.
+ */
+/* token-exception: breakpoint; vars unsupported in query conditions */
+@media (min-width: 900px) {
+  body:has(
+      [data-slot="sidebar"][data-state="expanded"][data-side="left"]
+    )
+    [data-slot="dialog-content"] {
+    left: calc(50% + calc(var(--loupist-sidebar-width, var(--gg-size-sidebar)) / 2));
+    --dialog-available-width: calc(100vw - var(--loupist-sidebar-width, var(--gg-size-sidebar)) - var(--gg-space-7));
+    transition: left var(--gg-motion-normal) var(--gg-ease-out);
+  }
+}
+.app-brand {
+  display: flex;
+  align-items: center;
+}
+
+.app-brand {
+  gap: 10px;
+  padding: 2px 1px;
+}
+
+.app-brand strong {
+  font-size: var(--gg-text-body);
+  font-weight: var(--gg-weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+[data-slot="sidebar-content"] { overflow-x: hidden; }
+
+[data-slot="sidebar-header"] {
+  gap: 7px;
+  padding: 10px;
+}
+[data-slot="sidebar-content"] > [data-slot="sidebar-group"] {
+  padding-block: var(--gg-space-2);
+}
+
+.app-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+}
+
+.app-panel {
+  height: 100%;
+  min-height: 0;
+}
+
+.app-panel[hidden] {
+  display: none;
+}
+
+/* Map and Lens are full pages: each fills the stage under the page header and scrolls inside itself. */
+.map-page,
+.lens-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.map-page > .memory-workspace { flex: 1; min-height: 0; }
+.lens-page { container: memory-pane / inline-size; }
+.lens-page > .memory-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.lens-page .memory-page-body { flex: 1 1 auto; min-height: 0; overflow: auto; scroll-padding-block: var(--gg-space-4); }
+.lens-page .memory-page-body:is([data-segment="pages"], [data-segment="history"]) { grid-template-rows: minmax(0, 1fr); align-items: stretch; overflow: hidden; }
+.lens-page .memory-page-list { min-height: 0; overflow: auto; scroll-padding-block: var(--gg-space-4); }
+.lens-page .memory-page-body > .memory-history { min-height: 0; overflow: auto; }
+/* Only the compact page replaces the list with a reader. A wide page keeps two
+   independently scrolling columns, even with many rules or methods. */
+@container memory-pane (max-width: 971px) {
+  .lens-page .memory-page[data-reader-open] .memory-page-body { overflow: hidden; display: flex; flex-direction: column; align-items: stretch; }
+}
+.lens-page .memory-reader.is-lens { flex: 1 1 auto; align-self: stretch; width: 100%; min-height: 0; height: auto; overflow: auto; scroll-padding-block: var(--gg-space-4); padding: var(--gg-space-2) var(--gg-space-5) var(--gg-space-8); border: 0; border-radius: 0; background: transparent; container: memory-reader / inline-size; }
+.lens-page .memory-page[data-reader-open] .memory-reader:not(.is-lens) { flex: 1 1 auto; align-self: stretch; width: 100%; min-height: 0; overflow: auto; scroll-padding-block: var(--gg-space-4); }
+
+.app-loading,
+.fatal-error {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.fatal-error h1,
+.fatal-error p {
+  margin: 0;
+}
+
+.loupist-onboarding {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  text-align: center;
+}
+
+.loupist-onboarding h1 {
+  margin: 6px 0 var(--gg-space-2);
+  font-size: var(--gg-text-page);
+  font-weight: var(--gg-weight-semibold);
+  letter-spacing: -0.03em;
+}
+.loupist-onboarding > p {
+  max-width: 460px;
+  margin: 0;
+  color: var(--gg-color-text-secondary);
+  font-size: var(--gg-text-body);
+  line-height: 1.65;
+}
+.onboarding-actions {
+  display: flex;
+  gap: var(--gg-space-2);
+  margin-top: var(--gg-space-6);
+}
+
+
+/* The user's width (SidebarResizeHandle sets it on the root), held between the minimum and a third of the window as it changes. */
+[data-slot="sidebar-wrapper"] { --sidebar-width: clamp(208px, var(--loupist-sidebar-width, var(--gg-size-sidebar)), max(208px, min(420px, 33.333vw))) !important; --sidebar-width-icon: 76px !important; }
+.chat-tab-panel { position: relative; display: flex; min-width: 0; }
+.chat-tab-panel > .chat-layout { flex: 1 1 0; min-width: 0; width: 0; }
+
+.loupist-settings-body .agent-editor { display: flex; flex-direction: column; gap: var(--gg-space-5); }
+.loupist-settings-body h2 { font-size: var(--gg-text-body); font-weight: var(--gg-weight-semibold); }
+.settings-loupists ul { list-style: none; padding: 0; }
+.settings-loupists li { display: flex; align-items: center; gap: var(--gg-space-3); padding-block: var(--gg-space-4); border-bottom: 1px solid var(--gg-color-border-subtle); }
+.settings-loupists li > div { flex: 1; min-width: 0; }
+.settings-loupists li p { color: var(--gg-color-text-secondary); font-size: var(--gg-text-meta); }
+.settings-loupist-actions { display: flex; gap: var(--gg-space-2); }
+
+/* Command palette (X7): one search across chats, names, principles, briefings and actions. */
+.dialog-surface.command-palette { top: 96px; translate: -50% 0; padding: 0; gap: 0; border-radius: var(--gg-radius-lg); background: var(--gg-color-bg-raised); display: flex; flex-direction: column; max-height: min(560px, calc(100dvh - 128px)); overflow: hidden; }
+.command-palette-input { flex: none; width: 100%; height: 52px; padding: 0 var(--gg-space-5); border: 0; border-bottom: 1px solid var(--gg-color-border-subtle); background: transparent; color: var(--gg-color-text-primary); font: inherit; font-size: var(--gg-text-body); outline: none; }
+/* The palette's field always has focus and the caret shows it; the app-wide ring, clipped by the
+   palette's edges, drew a stray accent line under it. */
+.command-palette-input:focus-visible { outline: none !important; }
+@media (forced-colors: active) {
+  .command-palette-input:focus-visible { outline: 2px solid CanvasText !important; outline-offset: -2px; }
+}
+.command-palette-list { flex: 1; min-height: 0; margin: 0; padding: var(--gg-space-2) 0; list-style: none; overflow: auto; }
+.command-palette-list ul { margin: 0; padding: 0; list-style: none; }
+.command-palette-group { margin: var(--gg-space-2) var(--gg-space-5) var(--gg-space-1); color: var(--gg-color-text-tertiary); font-size: var(--gg-text-caption); font-weight: var(--gg-weight-medium); }
+.command-palette-group:lang(ko) { letter-spacing: 0; text-transform: none; }
+.command-palette-row { display: flex; align-items: center; gap: var(--gg-space-2); min-height: 40px; margin: 0 var(--gg-space-2); padding: 0 var(--gg-space-3); border-radius: var(--gg-radius-sm); color: var(--gg-color-text-primary); font-size: var(--gg-text-control); cursor: pointer; }
+.command-palette-row[aria-selected="true"] { background: var(--gg-color-bg-selected); }
+.command-palette-row[data-more] .command-palette-label { text-decoration: underline; text-decoration-color: var(--gg-color-border-strong); text-underline-offset: 3px; }
+.command-palette-row .map-swatch { flex: none; width: 8px; height: 8px; }
+.command-palette-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.command-palette-row small { flex: none; max-width: 45%; overflow: hidden; color: var(--gg-color-text-tertiary); font-size: var(--gg-text-meta); overflow-wrap: anywhere; }
+.command-palette-row[aria-selected="true"] small { color: var(--gg-color-text-secondary); }
+.command-palette-empty { margin: 0; padding: var(--gg-space-4) var(--gg-space-5); color: var(--gg-color-text-secondary); }
+/* The status stays in the tree while results show, so its next message is announced. */
+.command-palette-empty:empty { padding: 0; }
+
+/* Following (route `following`): the page scrolls inside its stage panel; components/briefings/FollowingPage owns its layout. */
+.following-route { overflow-y: auto; background: var(--gg-color-bg-app); }
+
+/* PageHeader (components/ui/page-header.tsx): actions wrap under the title when the header itself is 760 px or narrower. */
+.page-header-frame { container: page-header / inline-size; }
+@container page-header (max-width: 760px) {
+  .page-header { flex-direction: column; align-items: stretch; gap: var(--gg-space-3); }
+  .page-header-actions { justify-content: flex-start; }
+}

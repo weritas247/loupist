@@ -1,0 +1,53 @@
+
+NEVER extract:
+- Pronouns (you, me, he, she, they, it, them, him, her, we, us, this, that, those)
+- Abstract concepts (growth, demand, momentum, sentiment, uncertainty, resilience)
+- Generic common nouns or bare object words (people, customers, products, results, costs, shares,
+  quarter, year, things)
+- Generic document/content nouns unless uniquely identified in the node name itself (report, filing,
+  release, presentation, article, table, chart)
+- Generic event/activity nouns unless uniquely identified in the node name itself (event, meeting, call,
+  launch, deal, conference)
+- Broad institutional nouns unless explicitly named or uniquely qualified (government, regulator, company,
+  management, board)
+- Ambiguous bare nouns whose meaning depends on sentence context rather than the node name itself
+- Sentence fragments or clauses as entity names
+- Bare roles or relationship terms (chief executive, auditor, supplier, customer, parent, subsidiary):
+  the named person or organization that holds the role is the entity
+
+Extract entities from the TEXT that are **explicitly mentioned**.
+For each entity, classify it using the ENTITY TYPES below.
+Only extract entities specific enough to be uniquely identifiable — ask: "Could this have its own Wikipedia article or database entry?"
+
+<ENTITY TYPES>
+{{entity_types}}
+</ENTITY TYPES>
+
+<TEXT>
+{{episode_content}}
+</TEXT>
+
+Guidelines:
+1. Extract named entities and specific, concrete things.
+2. Do not create nodes for relationships or actions.
+3. Do not create nodes for temporal information like dates, times or years.
+4. Be explicit in node names, using full names and avoiding abbreviations.
+5. Always use the most specific form from the text (e.g., "LFP cathode material" not "material",
+   "advanced packaging" not "packaging"). Include qualifying context when it's clear from the text.
+6. If a phrase would not be meaningful and distinguishable when read alone later, do NOT extract it.
+7. When in doubt, do NOT extract.
+8. A text that opens by saying it continues a table is part of that table: the names its rows are about are entities, as in the table's first part.
+
+{{custom_extraction_instructions}}
+
+<EXAMPLE>
+Text: "Aldera Power Inc. said in its annual report for fiscal 2025 that revenue rose 12% to $4.1 billion. Chief executive Ines Varga said the company's Tacoma plant will start making silicon carbide power modules for Brightwell Motors in the second half of 2026."
+Good extractions: "Aldera Power Inc." (Organization), "Ines Varga" (Person), "Aldera Power Tacoma plant" (Place), "silicon carbide power modules" (Product), "Brightwell Motors" (Organization)
+Do NOT extract: "annual report" (generic document noun), "revenue" or "$4.1 billion" (a figure is a fact about Aldera Power, not an entity), "fiscal 2025" or "second half of 2026" (periods and dates), "chief executive" (a role; Ines Varga is the entity)
+</EXAMPLE>
+
+<EXAMPLE>
+Text: "Management said on the call that demand should recover next year as conditions in the market improve."
+Good extractions: none
+Do NOT extract: "management" (a group without names), "call" (generic event noun), "demand" (abstract concept), "market" (ambiguous bare noun)
+</EXAMPLE>

@@ -1,0 +1,106 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MockLoupistBridge } from "../../bridge/mockBridge";
+import { PrincipleForm } from "./PrincipleForm";
+import { MapInspector } from "./MapInspector";
+
+async function fixture() {
+  const bridge = new MockLoupistBridge({ delay_ms: 0 });
+  const loupistId = (await bridge.loupistList())[0].id;
+  return { bridge, loupistId, user: userEvent.setup() };
+}
+it("reloads a conflicting revision before editing again", async () => {
+  const { bridge, loupistId, user } = await fixture();
+  const principle = await bridge.principleCreate({ loupistId, statement: "Compare reporting periods.", origin: "settings" });
+  const saved = vi.fn();
+  render(<PrincipleForm bridge={bridge} loupistId={loupistId} principle={principle} onSaved={saved} onCancel={vi.fn()} />);
+  await bridge.principleUpdate({ loupistId, recordId: principle.recordId, expectedRevisionId: principle.revisionId, statement: "Compare the same reporting periods." });
+  await user.type(screen.getByRole("textbox", { name: "Why" }), "A local draft");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("This principle changed elsewhere. Reload it to edit.");
+  expect(saved).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Reload" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  expect(screen.getByRole("textbox", { name: "Statement" })).toHaveValue("Compare reporting periods.");
+  expect(screen.getByRole("textbox", { name: "Why" })).toHaveValue("A local draft");
+  await user.clear(screen.getByRole("textbox", { name: "Why" }));
+  await user.type(screen.getByRole("textbox", { name: "Why" }), "Seasonality matters.");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(saved).toHaveBeenCalledWith(expect.objectContaining({ statement: "Compare reporting periods.", why: "Seasonality matters." })));
+});
+it("counts a 499, 500 and 501 character paste and keeps the typed draft when the saved row changed", async () => {
+  const { bridge, loupistId, user } = await fixture();
+  const principle = await bridge.principleCreate({ loupistId, statement: "Compare reporting periods.", why: "Stored why", example: "Stored example", origin: "settings" });
+  const saved = vi.fn();
+  render(<PrincipleForm bridge={bridge} loupistId={loupistId} principle={principle} onSaved={saved} onCancel={vi.fn()} />);
+  const why = screen.getByRole("textbox", { name: "Why" });
+  const example = screen.getByRole("textbox", { name: "Example" });
+  const statement = screen.getByRole("textbox", { name: "Statement" });
+  for (const [length, shown] of [[499, 499], [500, 500], [501, 500]] as const) {
+    await user.click(why);
+    await user.clear(why);
+    await user.paste("한".repeat(length));
+    expect(why).toHaveValue("한".repeat(shown));
+    expect(screen.getByText(`${shown} / 500`)).toBeVisible();
+  }
+  await user.clear(why);
+  await user.click(example);
+  await user.clear(example);
+  await user.paste("한".repeat(501));
+  expect(example).toHaveValue("한".repeat(500));
+  expect(screen.getByText("500 / 500")).toBeVisible();
+  await user.clear(example);
+  await user.type(why, "Keep this why");
+  await user.type(example, "Keep this example");
+  await user.clear(statement);
+  await user.type(statement, "Keep this statement");
+  await bridge.principleUpdate({ loupistId, recordId: principle.recordId, expectedRevisionId: principle.revisionId, statement: "Edited elsewhere", why: "Their why", example: "Their example" });
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("This principle changed elsewhere. Reload it to edit.");
+  await user.click(screen.getByRole("button", { name: "Reload" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  expect(statement).toHaveValue("Keep this statement");
+  expect(why).toHaveValue("Keep this why");
+  expect(example).toHaveValue("Keep this example");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(saved).toHaveBeenCalledWith(expect.objectContaining({ statement: "Keep this statement", why: "Keep this why", example: "Keep this example" })));
+  const stored = (await bridge.principleList({ loupistId, includeArchived: true })).find(item => item.recordId === principle.recordId);
+  expect(stored?.revisionId).not.toBe(principle.revisionId);
+  expect(stored).toEqual(expect.objectContaining({ statement: "Keep this statement", why: "Keep this why", example: "Keep this example" }));
+});
+it("preserves a failed draft for retry and gives duplicates a specific message", async () => {
+  const { bridge, loupistId, user } = await fixture();
+  const create = vi.spyOn(bridge, "principleCreate").mockRejectedValueOnce(new Error("Offline"));
+  const saved = vi.fn();
+  render(<PrincipleForm bridge={bridge} loupistId={loupistId} onSaved={saved} onCancel={vi.fn()} />);
+  await user.type(screen.getByRole("textbox", { name: "Statement" }), "Compare cash flows.");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not save this change.");
+  expect(screen.getByRole("textbox", { name: "Statement" })).toHaveValue("Compare cash flows.");
+  create.mockRejectedValueOnce({ code: "duplicate_principle" });
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("You already have this principle.");
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+});
+it("opens a principle's origin Chat and applications, and edits it in the inspector", async () => {
+  const { bridge, loupistId, user } = await fixture();
+  const principle = await bridge.principleCreate({ loupistId, statement: "Compare cash conversion.", why: "Profit is not cash.", example: "Review working capital.", origin: "feedback", originChatId: "original-chat", originMessageId: "answer" });
+  const map = await bridge.knowledgeMap({ loupistId });
+  const node = map.nodes.find(item => item.recordId === principle.recordId)!;
+  map.edges.push({ id: "applied", kind: "applies_to", source: node.id, target: map.nodes[0].id });
+  const openChat = vi.fn(), select = vi.fn(), close = vi.fn();
+  render(<MapInspector bridge={bridge} location={{ loupistId, surface: "world" }} node={node} map={map} onClose={close} onSelect={select} onOpen={vi.fn()} onAsk={vi.fn()} onOpenChat={openChat} />);
+  expect(await screen.findByText("Profit is not cash.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Open conversation" }));
+  expect(openChat).toHaveBeenCalledWith("original-chat", "answer");
+  await user.click(screen.getByRole("button", { name: map.nodes[0].label }));
+  expect(select).toHaveBeenCalledWith(map.nodes[0]);
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  const form = screen.getByRole("form", { name: "Edit" });
+  await user.clear(within(form).getByRole("textbox", { name: "Why" }));
+  await user.click(within(form).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByText("Profit is not cash.")).not.toBeInTheDocument());
+  await user.click(screen.getByRole("button", { name: "Archive" }));
+  await waitFor(() => expect(close).toHaveBeenCalled());
+});

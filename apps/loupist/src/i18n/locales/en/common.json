@@ -1,0 +1,61 @@
+{
+  "shareCount": "{{value}} shares",
+  "externalLink": {
+    "opensInBrowser": "Opens in your browser.",
+    "couldNotOpen": "Couldn’t open the link in your browser."
+  },
+  "dialog": {
+    "close": "Close"
+  },
+  "exportDialog": {
+    "png": "Save image",
+    "video": "Save video",
+    "md": "Save Markdown",
+    "csv": "Save CSV"
+  },
+  "sheet": {
+    "close": "Close"
+  },
+  "sidebar": {
+    "sidebar": "Sidebar",
+    "displaysTheMobileSidebar": "Displays the mobile sidebar.",
+    "toggleSidebar": "Toggle Sidebar"
+  },
+  "spinner": {
+    "loading": "Loading"
+  },
+  "copyTextButton": {
+    "selectTheTextToCopyIt": "Select the text to copy it.",
+    "copied": "Copied",
+    "copy": "Copy {{label}}",
+    "copiedLabel": "{{label}} copied"
+  },
+  "time": {
+    "am": "AM",
+    "pm": "PM"
+  },
+  "date": {
+    "year": "Year",
+    "month": "Month",
+    "day": "Day"
+  },
+  "market": {
+    "direction": {
+      "up": "Up",
+      "down": "Down",
+      "flat": "Unchanged"
+    },
+    "changeWithPercent": "{{change}} · {{percent}}",
+    "trend": {
+      "up": "Trend from {{first}} to {{last}}, up {{percent}}",
+      "down": "Trend from {{first}} to {{last}}, down {{percent}}",
+      "flat": "Trend from {{first}} to {{last}}, unchanged"
+    },
+    "trendAmount": {
+      "up": "Trend from {{first}} to {{last}}, up {{amount}}",
+      "down": "Trend from {{first}} to {{last}}, down {{amount}}",
+      "flat": "Trend from {{first}} to {{last}}, unchanged"
+    },
+    "asOf": "As of {{date}}"
+  }
+}

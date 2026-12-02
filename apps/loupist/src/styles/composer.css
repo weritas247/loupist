@@ -1,0 +1,366 @@
+/* Composer (docs/ui/chat-composer.md): a 2-row card (optional Band 0 context strip,
+   Row 1 full-width auto-growing textarea, Row 2 unified 32px bottom toolbar).
+   The shell keeps the reading column's width (native-layout.mjs measures `.composer-shell`).
+   Keep it above `.conversation-dock` (`--gg-z-sticky`): `container-type: inline-size` creates a
+   stacking context in WebKit, which would otherwise trap `.composer-assist` under the dock strip. */
+.composer-shell { position: relative; z-index: var(--gg-z-panel); flex: 0 0 auto; width: min(calc(100% - 2 * var(--chat-gutter, var(--gg-space-5))), var(--gg-size-chat-column)); margin: 0 auto var(--gg-space-2); container: composer / inline-size; }
+.composer { width: 100%; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.composer [data-slot="input-group"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gg-space-1);
+  height: auto;
+  padding: 6px var(--gg-space-2) var(--gg-space-2);
+  border: 1px solid var(--gg-color-border-strong);
+  border-radius: var(--gg-radius-lg);
+  background: var(--gg-color-bg-raised);
+  box-shadow: var(--gg-shadow-card);
+  transition: border-color var(--gg-motion-fast) var(--gg-ease-out);
+}
+/* Calm focus: the edge takes the accent ink, without a second contour from the textarea. */
+.composer .composer-prompt textarea:focus-visible { outline: none !important; }
+.composer [data-slot="input-group"]:has(.composer-prompt textarea:focus-visible) { border-color: var(--gg-color-accent-ink); box-shadow: var(--gg-shadow-card); }
+@media (forced-colors: active) {
+  .composer [data-slot="input-group"]:has(.composer-prompt textarea:focus-visible) { outline: 2px solid CanvasText; outline-offset: -2px; }
+}
+.composer-running [data-slot="input-group"],
+.composer-private [data-slot="input-group"] { border-color: var(--gg-color-border-strong); }
+
+/* Row 1: full-width editor body, locally overriding PromptInputBody's generic `contents`. */
+.composer .composer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gg-space-1);
+  width: 100%;
+  min-width: 0;
+}
+/* General sibling `~` matches even when hidden helper nodes exist in `[data-slot="input-group"]`. */
+.composer [data-slot="input-group"] > :is(.composer-attachments, .composer-guidance, .composer-private-status, .composer-chip-tray) ~ .composer-body {
+  padding-top: 2px;
+  border-top: 1px solid var(--gg-color-border-subtle);
+}
+
+/* Row 2: unified 32px bottom toolbar. */
+.composer .composer-footer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--gg-space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--gg-size-control-md);
+  padding: 0;
+  cursor: text;
+}
+.composer-toolbar-start {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--gg-space-1);
+  min-width: 0;
+}
+.composer-tools {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--gg-space-1);
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+/* Round 32px action circles and `.composer-run-actions` never shrink. */
+.composer .composer-add-trigger,
+.composer-run-actions,
+.composer .composer-tile,
+.composer .composer-queue-action,
+.composer .composer-steer-action {
+  flex: 0 0 auto;
+}
+.composer .composer-add-trigger,
+.composer .composer-tile {
+  width: var(--gg-size-control-md);
+  height: var(--gg-size-control-md);
+  padding: 0;
+  border-radius: var(--gg-radius-full);
+}
+.composer .composer-queue-action,
+.composer .composer-steer-action {
+  width: auto;
+  height: var(--gg-size-control-md);
+  gap: 5px;
+  padding: 0 var(--gg-space-3);
+  border-radius: var(--gg-radius-full);
+  font-size: var(--gg-text-meta);
+  font-weight: var(--gg-weight-medium);
+  white-space: nowrap;
+}
+.composer .composer-queue-action svg,
+.composer .composer-steer-action svg { width: 14px; height: 14px; flex: none; }
+.composer .composer-add-trigger { color: var(--gg-color-text-tertiary); background: transparent; }
+.composer .composer-add-trigger:hover { color: var(--gg-color-text-primary); background: var(--gg-color-bg-hover); }
+.composer .composer-add-trigger svg { width: 18px; height: 18px; }
+
+/* The message. The highlight layer under the textarea must keep the same box and type. */
+.composer-prompt { position: relative; flex: 0 0 auto; width: 100%; min-width: 0; display: flex; align-items: stretch; }
+.composer-prompt-highlight,
+.composer .composer-prompt textarea {
+  margin: 0;
+  font: inherit;
+  font-size: var(--gg-text-reading);
+  line-height: 22px;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+.composer .composer-prompt textarea {
+  position: relative;
+  z-index: var(--gg-z-sticky);
+  width: 100%;
+  height: var(--gg-size-control-lg);
+  min-height: var(--gg-size-control-lg);
+  /* ChatComposer sets the height from the text (WKWebView lacks field-sizing); past this cap it scrolls. */
+  field-sizing: fixed;
+  max-height: min(200px, 30dvh);
+  overflow-y: auto;
+  padding: 7px 6px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+  caret-color: var(--gg-color-text-primary);
+  -webkit-text-fill-color: transparent;
+}
+.composer-prompt-highlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 7px calc(6px + var(--composer-scrollbar, 0px)) 7px 6px;
+  color: var(--gg-color-text-primary);
+  pointer-events: none;
+  user-select: none;
+  scrollbar-width: none;
+}
+.composer-prompt-highlight::-webkit-scrollbar { display: none; }
+.composer .composer-prompt textarea::placeholder {
+  color: var(--gg-color-text-tertiary);
+  -webkit-text-fill-color: var(--gg-color-text-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The textarea's own glyphs are transparent over the highlight layer, so a selection paints its text itself, in the
+   system selection colour every other field uses. A transparent selected text over the pale accent read as greyed
+   out, so ⌘A seemed to do nothing. */
+.composer .composer-prompt textarea::selection {
+  color: var(--gg-color-text-primary);
+  -webkit-text-fill-color: var(--gg-color-text-primary);
+  background: Highlight;
+}
+/* A selection made in the thread can reach past the composer; WebKit then fills the whole textarea with the colour
+   above. Until it has focus the box takes no part in a page selection; a click focuses it before it selects. */
+.app-shell .composer .composer-prompt textarea:not(:focus) { -webkit-user-select: none; user-select: none; }
+.composer-prompt.is-composing textarea { color: var(--gg-color-text-primary); -webkit-text-fill-color: var(--gg-color-text-primary); }
+.composer-prompt.is-composing .composer-prompt-highlight { visibility: hidden; }
+.composer-prompt-highlight [data-mention="skill"],
+.composer-assist [data-mention="skill"] { color: var(--gg-color-text-primary); }
+.composer-prompt-highlight [data-mention="connection"],
+.composer-assist [data-mention="connection"] { color: var(--gg-color-focus); }
+
+/* Model and reasoning level share the trailing control; shrinks cleanly before `.composer-run-actions` clips. */
+.composer .composer-model-menu {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(220px, 45cqi);
+  height: var(--gg-size-control-md);
+  gap: 3px;
+  padding: 0 var(--gg-space-2);
+  border-radius: var(--gg-radius-full);
+  background: transparent;
+  color: var(--gg-color-text-tertiary);
+  font-size: var(--gg-text-meta);
+  font-weight: var(--gg-weight-regular);
+  overflow: hidden;
+}
+.composer .composer-model-menu:hover,
+.composer .composer-model-menu[data-state="open"] { background: var(--gg-color-bg-hover); color: var(--gg-color-text-primary); }
+.composer .composer-model-menu > svg { flex: none; width: 12px; height: 12px; }
+.composer-model-menu > .composer-model-chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; background: transparent; font-size: inherit; }
+/* The reasoning level reads apart from the model (model name · reasoning level). */
+.composer-model-menu > .composer-thinking-level { flex: none; white-space: nowrap; }
+.composer-model-menu > .composer-thinking-level::before { content: "· "; }
+/* Without an AI account, Connect takes the send slot as the one filled button. */
+.composer .composer-tools > .composer-model-menu:not([aria-haspopup]) {
+  max-width: 100%;
+  padding-inline: var(--gg-space-3);
+  background: var(--gg-color-accent);
+  color: var(--gg-color-text-on-accent);
+  font-weight: var(--gg-weight-medium);
+}
+.composer .composer-tools > .composer-model-menu:not([aria-haspopup]):hover { background: var(--gg-color-accent-hover); color: var(--gg-color-text-on-accent); }
+.composer-model-menu-panel {
+  width: 340px;
+  min-width: 280px;
+  max-width: calc(100vw - var(--gg-space-6));
+  max-height: min(640px, var(--radix-dropdown-menu-content-available-height));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  /* An opaque card above the composer. A translucent popover let the thread show through. */
+  background: var(--gg-color-bg-raised);
+  opacity: 1;
+  box-shadow: var(--gg-shadow-md);
+}
+.model-menu-advanced { display: flex; justify-content: space-between; }
+.model-menu-advanced[aria-expanded="true"] > svg { transform: rotate(180deg); }
+
+/* Send and Stop are one round tile at the trailing edge: the same button, its two icons cross-fading in place. */
+.composer-run-actions { display: inline-flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: var(--gg-space-1); }
+.composer-run-actions button { caret-color: transparent; }
+.composer-run-actions svg { width: 16px; height: 16px; }
+.composer .composer-tile {
+  position: relative;
+  background: var(--gg-color-accent);
+  color: var(--gg-color-text-on-accent);
+  transition: background-color var(--gg-motion-fast) var(--gg-ease-out), color var(--gg-motion-fast) var(--gg-ease-out), opacity var(--gg-motion-fast) var(--gg-ease-out), box-shadow var(--gg-motion-fast) var(--gg-ease-out);
+}
+.composer .composer-tile:hover:not(:disabled) { background: var(--gg-color-accent-hover); color: var(--gg-color-text-on-accent); }
+/* An empty message keeps the accent tile (the prototype); a blocked composer dims clearly. */
+.composer .composer-submit:disabled { opacity: 1; cursor: default; }
+.composer .composer-submit:disabled[data-blocked] { opacity: 0.42; cursor: not-allowed; }
+.composer-tile-icon { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; transition: opacity var(--gg-motion-fast) var(--gg-ease-out), transform var(--gg-motion-fast) var(--gg-ease-out); }
+.composer-tile-icon > svg { width: 16px; height: 16px; }
+.composer-tile-icon[data-icon="stop"] > svg { width: 12px; height: 12px; fill: currentColor; }
+.composer-tile[data-state="send"] > [data-icon="stop"],
+.composer-tile[data-state="stop"] > [data-icon="send"] { opacity: 0; transform: scale(0.8); }
+/* While a reply runs the tile is Stop, in ink rather than accent. */
+.composer .composer-stop-action,
+.composer .composer-stop-action:hover:not(:disabled) { background: var(--gg-color-text-primary); color: var(--gg-color-bg-raised); }
+.composer-run-actions > :not(.composer-tile) { animation: turn-fade-in var(--gg-motion-fast) var(--gg-ease-out) both; }
+/* After a press the tile dims and ignores presses until the host confirms the stop. */
+.composer-stopping .composer-stop-action { opacity: 0.55; pointer-events: none; }
+/* Steer and Queue, offered while a reply runs and the message has text.
+   Whichever action Enter performs carries data-primary="true" in accent; the other stays a crisp outline. */
+.composer .composer-steer-action,
+.composer .composer-queue-action {
+  border: 1px solid var(--gg-color-border-default);
+  color: var(--gg-color-text-secondary);
+  background: transparent;
+}
+.composer .composer-steer-action:hover:not(:disabled),
+.composer .composer-queue-action:hover:not(:disabled) {
+  border-color: var(--gg-color-border-strong);
+  color: var(--gg-color-text-primary);
+  background: var(--gg-color-bg-hover);
+}
+.composer .composer-steer-action[data-primary="true"],
+.composer .composer-steer-action[data-primary="true"]:hover:not(:disabled),
+.composer .composer-queue-action[data-primary="true"],
+.composer .composer-queue-action[data-primary="true"]:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--gg-color-text-on-accent);
+  background: var(--gg-color-accent);
+}
+/* Once a run action is primary, Stop steps back to an outline beside it. */
+.composer .composer-run-actions:has(.composer-queue-action, .composer-steer-action) .composer-stop-action {
+  color: var(--gg-color-text-primary);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--gg-color-border-strong);
+}
+.composer .composer-run-actions:has(.composer-queue-action, .composer-steer-action) .composer-stop-action:hover { color: var(--gg-color-text-primary); background: var(--gg-color-bg-hover); }
+/* Collapse running pill labels cleanly to compact icon circles on narrow viewports (<= 700px) and docked panes. */
+/* token-exception: breakpoint; vars unsupported in query conditions */
+@container composer (max-width: 620px) {
+  .composer .composer-steer-action,
+  .composer .composer-queue-action {
+    width: var(--gg-size-control-md);
+    padding: 0;
+    border-color: transparent;
+  }
+  .composer .composer-run-label { display: none; }
+}
+
+/* Inside the card: optional Band 0 context strip (attachments, guidance, private status, as-of & Skill modes). */
+.composer-error { margin-bottom: var(--gg-space-2); max-height: 120px; overflow: auto; }
+.composer .inline-error { margin-bottom: 7px; }
+.composer .composer-attachments { padding: 4px var(--gg-space-1) 6px; }
+.composer-guidance {
+  margin: var(--gg-space-1) var(--gg-space-2) var(--gg-space-1);
+  padding: var(--gg-space-1) var(--gg-space-2);
+  border-radius: var(--gg-radius-sm);
+  font-size: var(--gg-text-meta);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.composer-guidance[data-state="pending"] { background: var(--gg-color-warning-soft); color: var(--gg-color-text-primary); }
+.composer-guidance[data-state="admitted"] { background: var(--gg-color-bg-hover); color: var(--gg-color-text-secondary); }
+.composer-private-status { align-self: flex-start; max-width: 100%; padding: 2px var(--gg-space-1) var(--gg-space-1); }
+.composer-private-note { margin: var(--gg-space-1) 0 0; color: var(--gg-color-text-secondary); font-size: var(--gg-text-meta); line-height: var(--gg-leading-meta); overflow-wrap: anywhere; }
+.composer-private-chip { display: inline-flex; align-items: center; gap: var(--gg-space-1); min-height: 24px; padding: 0 var(--gg-space-1) 0 var(--gg-space-2); border-radius: var(--gg-radius-full); background: var(--gg-color-bg-hover); color: var(--gg-color-text-secondary); font-size: var(--gg-text-meta); line-height: var(--gg-leading-meta); }
+.composer-private-chip > svg { width: 12px; height: 12px; flex: none; }
+.composer-private-chip button { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--gg-radius-full); background: transparent; color: inherit; cursor: pointer; }
+.composer-private-chip button::after { content: ""; position: absolute; inset: -4px; }
+.composer-private-chip button:hover { background: var(--gg-color-bg-selected); color: var(--gg-color-text-primary); }
+.composer-private-chip button svg { width: 12px; height: 12px; }
+.composer-private-item { align-items: flex-start; }
+.composer-private-item > svg { margin-top: 2px; }
+.composer-private-item-copy { display: grid; min-width: 0; }
+.composer-private-item-copy small { color: var(--gg-color-text-tertiary); font-size: var(--gg-text-meta); line-height: var(--gg-leading-meta); white-space: normal; }
+.composer-add-menu { width: 270px; border: 1px solid var(--gg-color-border-default); }
+
+.composer-chip-tray { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin: 0; padding: 2px var(--gg-space-1) var(--gg-space-1); list-style: none; }
+.message-mention { display: inline-flex; align-items: center; gap: var(--gg-space-1); max-width: 100%; margin: 0 2px; border-radius: var(--gg-radius-full); padding: 1px var(--gg-space-2); background: var(--gg-color-bg-hover); color: var(--gg-color-text-primary); font-size: var(--gg-text-meta); }
+.composer-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: var(--gg-space-6); padding: 0 2px 0 var(--gg-space-2); border: 1px solid var(--gg-color-border-subtle); border-radius: var(--gg-radius-full); background: var(--gg-color-bg-hover); color: var(--gg-color-text-primary); font-size: var(--gg-text-meta); font-weight: var(--gg-weight-medium); }
+.composer-chip > svg { width: var(--gg-space-3); height: var(--gg-space-3); flex: none; color: var(--gg-color-text-secondary); }
+.composer-chip[data-kind="connection"] > svg { color: var(--gg-color-focus); }
+.composer-chip[data-kind="skill"] > svg { color: var(--gg-color-text-primary); }
+.composer-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-chip small { color: var(--gg-color-text-secondary); font-size: var(--gg-text-caption); font-weight: var(--gg-weight-regular); white-space: nowrap; }
+.composer-chip[data-kind="context"] > svg { color: var(--gg-color-text-secondary); }
+/* 18px is the remove control. A menu label in the chip (as-of, deep research) overrides width and height. */
+.composer-chip button { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--gg-radius-full); background: transparent; color: var(--gg-color-text-secondary); }
+.composer-chip button svg { width: var(--gg-space-3); height: var(--gg-space-3); }
+.composer-chip button:hover { color: var(--gg-color-text-primary); background: var(--gg-color-bg-selected); }
+.composer-chip[data-kind="quote"] > span { font-style: italic; }
+.composer-chip-more { height: var(--gg-space-6); padding: 0 var(--gg-space-2); border: 1px dashed var(--gg-color-border-default); border-radius: var(--gg-radius-full); background: transparent; color: var(--gg-color-text-secondary); font: inherit; font-size: var(--gg-text-meta); cursor: pointer; }
+.composer-chip-more:hover { color: var(--gg-color-text-primary); background: var(--gg-color-bg-hover); }
+
+/* Under the row: compact shortcut cue while a reply runs, then the one-line notice under the pill. */
+.composer-run-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0 6px 2px;
+  color: var(--gg-color-text-tertiary);
+  font-size: var(--gg-text-caption);
+  line-height: 1.35;
+}
+.composer-run-help-sep { color: var(--gg-color-text-disabled); }
+.composer-run-help kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  min-height: 16px;
+  border: 1px solid var(--gg-color-border-subtle);
+  border-radius: var(--gg-radius-xs);
+  background: var(--gg-color-bg-sunken);
+  color: var(--gg-color-text-secondary);
+  font-family: inherit;
+  font-size: var(--gg-text-caption);
+  font-weight: var(--gg-weight-medium);
+  line-height: 1;
+}
+.composer-disclosure { display: flex; align-items: center; justify-content: center; min-height: var(--gg-space-5); margin: 6px 0 0; text-align: center; color: var(--gg-color-text-tertiary); font-size: var(--gg-text-caption); line-height: var(--gg-leading-caption); }

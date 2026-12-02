@@ -1,0 +1,459 @@
+/* Semantic design tokens. Primitive palette values are private to this file. */
+:root, .theme-preview[data-theme-preview="light"], .print-sheet {
+  /* Cool neutrals that lean toward the accent. Hierarchy comes from hairlines, the accent,
+     larger figures and coloured data, not from heavier surface contrast. */
+  --gg-p-slate-0: #ffffff;
+  --gg-p-slate-25: #f5f5f8;
+  --gg-p-slate-50: #ececf2;
+  --gg-p-slate-75: #f0f0f5;
+  --gg-p-slate-100: #e9e9f0;
+  --gg-p-slate-150: #e2e2ea;
+  --gg-p-slate-400: #8a8a9c;
+  --gg-p-slate-450: #9c9cac;
+  --gg-p-slate-500: #66667a;
+  --gg-p-slate-600: #4f4f66;
+  --gg-p-slate-900: #15151c;
+  /* Iris violet: the hue furthest from the red, blue and green that carry price meaning
+     and from the amber of a warning. */
+  --gg-p-iris-700: #4d38cc;
+  --gg-p-iris-600: #5b45e0;
+  --gg-p-iris-line: #c2b8f5;
+  --gg-p-iris-tint: #ece9fd;
+  /* Amber remains only for the Map's idea kinds. */
+  --gg-p-amber-700: #8f4709;
+  --gg-p-amber-600: #a4530c;
+  --gg-color-bg-app: var(--gg-p-slate-25);
+  --gg-color-bg-sidebar: var(--gg-p-slate-50);
+  --gg-color-bg-raised: var(--gg-p-slate-0);
+  --gg-color-bg-sunken: var(--gg-p-slate-75);
+  --gg-color-bg-hover: var(--gg-p-slate-100);
+  --gg-color-bg-selected: var(--gg-p-slate-150);
+  --gg-color-bg-overlay: rgb(17 17 28 / 48%);
+  --gg-color-text-primary: var(--gg-p-slate-900);
+  --gg-color-text-secondary: var(--gg-p-slate-600);
+  --gg-color-text-tertiary: var(--gg-p-slate-500);
+  --gg-color-text-disabled: var(--gg-p-slate-450);
+  --gg-color-text-on-accent: #ffffff;
+  --gg-color-text-on-negative: #ffffff;
+  /* Hairlines are translucent so one value reads on every surface step. */
+  --gg-color-border-subtle: rgb(22 22 45 / 10%);
+  --gg-color-border-default: rgb(22 22 45 / 17%);
+  --gg-color-control-off: var(--gg-p-slate-500);
+  --gg-color-border-strong: var(--gg-p-slate-400);
+  --gg-color-accent: var(--gg-p-iris-600);
+  --gg-color-accent-hover: var(--gg-p-iris-700);
+  --gg-color-accent-soft: var(--gg-p-iris-tint);
+  --gg-color-accent-ink: var(--gg-p-iris-600);
+  --gg-color-accent-line: var(--gg-p-iris-line);
+  --gg-color-focus: var(--gg-p-iris-600);
+  /* The primary action wears the accent. */
+  --gg-color-action: var(--gg-color-accent);
+  --gg-color-action-ink: var(--gg-color-text-on-accent);
+  /* Each semantic colour holds 4.5:1 on its own soft fill and on the page. */
+  --gg-color-positive: #0a784a;
+  --gg-color-negative: #ca2f37;
+  --gg-color-warning: #8f5b00;
+  --gg-color-info: #2760d8;
+  --gg-color-positive-soft: #e3f4eb;
+  --gg-color-negative-soft: #fcebec;
+  --gg-color-warning-soft: #fbf1dc;
+  --gg-color-info-soft: #e8effd;
+  /* The Loupist's face: its body, the dark of its eyes, and the white of its loupe. */
+  --gg-color-face: #6a55f2;
+  --gg-color-face-ink: #1b1640;
+  --gg-color-face-detail: #ffffff;
+  /* Ten face colours, one per stored portrait id (lib/loupistAvatar.ts). Each holds 3:1
+     against the page, the sidebar, the dark eyes and the white loupe in both themes. */
+  --gg-color-face-01: #6a55f2;
+  --gg-color-face-02: #13858f;
+  --gg-color-face-03: #5b7f3a;
+  --gg-color-face-04: #2f7fae;
+  --gg-color-face-05: #c2602a;
+  --gg-color-face-06: #5d6884;
+  --gg-color-face-07: #9a7a12;
+  --gg-color-face-08: #a94ac0;
+  --gg-color-face-09: #c8457f;
+  --gg-color-face-10: #8c5f45;
+  /* The canvas sits a step darker than the app (map spec B5), which frames the Map without a border. */
+  --gg-color-map-bg: #ededf2;
+  --gg-color-map-company: #2f6fb3;
+  --gg-color-map-product: #7550bd;
+  --gg-color-map-technology: #7f7416;
+  --gg-color-map-industry: #0f7d9c;
+  --gg-color-map-person: #b2477a;
+  --gg-color-map-event: #23806f;
+  --gg-color-map-metric: rgb(35 128 111 / 55%);
+  --gg-color-map-market: #3f7f2a;
+  --gg-color-map-other: var(--gg-p-slate-500);
+  --gg-color-map-principle: var(--gg-p-amber-600);
+  --gg-color-map-method: var(--gg-p-amber-600);
+  --gg-color-map-perspective: var(--gg-p-amber-700);
+  --gg-color-map-subject: var(--gg-p-amber-600);
+  --gg-color-map-idea: var(--gg-p-amber-600);
+  --gg-color-map-followed-ring: var(--gg-p-slate-900);
+  --gg-color-map-edge: rgb(21 21 28 / 16%);
+  --gg-color-map-edge-active: rgb(21 21 28 / 55%);
+  --gg-color-disagree: #ca2f37;
+  --gg-color-map-edge-disputed: var(--gg-color-disagree);
+  --gg-color-map-label: var(--gg-p-slate-900);
+  --gg-color-map-label-halo: rgb(237 237 242 / 90%);
+  --gg-color-map-new-glow: rgb(91 69 224 / 35%);
+  --gg-color-map-dim: 0.25;
+  --gg-font-ui: "Geist Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Segoe UI", sans-serif;
+  --gg-font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --gg-text-caption: 11px;
+  --gg-leading-caption: 16px;
+  --gg-text-meta: 12px;
+  --gg-leading-meta: 16px;
+  --gg-text-control: 13px;
+  --gg-leading-control: 18px;
+  --gg-text-body: 14px;
+  --gg-leading-body: 22px;
+  --gg-text-reading: 15px;
+  --gg-leading-reading: 26px;
+  --gg-text-subtitle: 16px;
+  --gg-leading-subtitle: 24px;
+  --gg-text-title: 18px;
+  --gg-leading-title: 26px;
+  --gg-text-heading: 20px;
+  --gg-leading-heading: 28px;
+  --gg-text-page: 24px;
+  --gg-leading-page: 32px;
+  --gg-text-display: 30px;
+  --gg-leading-display: 38px;
+  /* The headline price of an asset. */
+  --gg-text-figure: 38px;
+  --gg-leading-figure: 42px;
+  --gg-weight-regular: 450;
+  --gg-weight-medium: 520;
+  --gg-weight-semibold: 600;
+  /* Names and figures; then the headline price and page titles. */
+  --gg-weight-strong: 650;
+  --gg-weight-bold: 700;
+  --gg-space-1: 4px;
+  --gg-space-2: 8px;
+  --gg-space-3: 12px;
+  --gg-space-4: 16px;
+  --gg-space-5: 20px;
+  --gg-space-6: 24px;
+  --gg-space-7: 32px;
+  --gg-space-8: 40px;
+  --gg-space-9: 48px;
+  --gg-space-10: 64px;
+  --gg-size-control-xs: 24px;
+  --gg-size-control-sm: 28px;
+  --gg-size-control-md: 32px;
+  --gg-size-control-lg: 36px;
+  --gg-size-field: 40px;
+  --gg-size-sidebar: 248px;
+  --gg-size-chat-column: 760px;
+  --gg-size-reading-column: 720px;
+  --gg-size-page: 1120px;
+  --gg-size-inspector: 360px;
+  --gg-size-mini-map: 320px;
+  --gg-size-dialog-sm: 420px;
+  --gg-size-dialog-md: 560px;
+  --gg-radius-xs: 6px;
+  --gg-radius-sm: 8px;
+  /* Controls 10, cards 16, chips and change pills full. */
+  --gg-radius-md: 10px;
+  --gg-radius-lg: 16px;
+  --gg-radius-xl: 24px;
+  --gg-radius-full: 9999px;
+  /* A message bubble; the corner nearest the speaker drops to --gg-radius-xs. */
+  --gg-radius-bubble: 20px;
+  /* Light cards carry a hairline and a soft shadow; popovers and sheets carry the strong one. */
+  --gg-shadow-xs: 0 1px 2px rgb(22 22 45 / 5%);
+  --gg-shadow-sm: 0 1px 2px rgb(22 22 45 / 4%), 0 6px 20px rgb(22 22 45 / 6%);
+  --gg-shadow-md: 0 2px 6px rgb(22 22 45 / 6%), 0 12px 32px rgb(22 22 45 / 11%);
+  --gg-shadow-lg: 0 2px 6px rgb(22 22 45 / 8%), 0 16px 44px rgb(22 22 45 / 16%);
+  --gg-shadow-card: var(--gg-shadow-sm);
+  --gg-motion-instant: 80ms;
+  --gg-motion-fast: 120ms;
+  --gg-motion-normal: 180ms;
+  --gg-motion-slow: 280ms;
+  /* The running reply (docs/ui/chat-answer.md#quality-bar; mirrored for scripts in src/chat/motion.ts): one word or block,
+     a glide or a card settling, controls arriving together, the new line waiting for the old, the least time a live label
+     stays, a finished step's label before Thinking, one breath of the live label. */
+  --gg-motion-word: 220ms;
+  --gg-motion-word-stagger: 20ms;
+  --gg-motion-settle: 240ms;
+  --gg-motion-stagger: 30ms;
+  --gg-motion-tick-delay: 60ms;
+  --gg-motion-dwell: 600ms;
+  --gg-motion-hold: 800ms;
+  --gg-motion-breath: 2400ms;
+  --gg-motion-map-enter: 600ms;
+  --gg-motion-map-stagger: 40ms;
+  --gg-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --gg-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --gg-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --gg-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* A line of text replaced in place, and a block that arrives. */
+  --gg-shift-tick: 6px;
+  --gg-shift-enter: 8px;
+  --gg-z-sticky: 10;
+  --gg-z-sidebar: 20;
+  --gg-z-panel: 30;
+  /* In-page layers only. A menu portaled to the body uses --gg-z-dialog, so the
+     one opened later paints on top: a list from a dialog shows, and a later dialog covers a menu. */
+  --gg-z-popover: 40;
+  --gg-z-dialog: 50;
+  --gg-z-toast: 60;
+  --gg-z-tooltip: 70;
+  font-family: var(--gg-font-ui);
+  color: var(--gg-color-text-primary);
+  background: var(--gg-color-bg-app);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"], .theme-preview[data-theme-preview="dark"] {
+  --gg-p-slate-0: #0b0b0f;
+  --gg-p-slate-25: #111116;
+  --gg-p-slate-75: #1a1a21;
+  --gg-p-slate-100: #22222b;
+  --gg-p-slate-125: #25252e;
+  --gg-p-slate-150: #2c2c37;
+  --gg-p-slate-400: #6e6e7d;
+  --gg-p-slate-450: #62626f;
+  --gg-p-slate-500: #8c8c9c;
+  --gg-p-slate-600: #b3b3c2;
+  --gg-p-slate-900: #f1f1f6;
+  --gg-p-iris-600: #6a55f2;
+  --gg-p-iris-500: #7a67f5;
+  --gg-p-iris-300: #a99bff;
+  --gg-p-iris-line: #4a3f8f;
+  --gg-p-iris-tint: #262140;
+  --gg-p-amber-300: #f3b27c;
+  --gg-p-amber-400: #eea062;
+  /* Dark is not an inversion: surfaces get lighter as they rise, and shadows give way to hairlines. */
+  --gg-color-bg-app: var(--gg-p-slate-25);
+  --gg-color-bg-sidebar: var(--gg-p-slate-0);
+  --gg-color-bg-raised: var(--gg-p-slate-75);
+  --gg-color-bg-sunken: var(--gg-p-slate-100);
+  --gg-color-bg-hover: var(--gg-p-slate-125);
+  --gg-color-bg-selected: var(--gg-p-slate-150);
+  --gg-color-bg-overlay: rgb(0 0 0 / 66%);
+  --gg-color-text-primary: var(--gg-p-slate-900);
+  --gg-color-text-secondary: var(--gg-p-slate-600);
+  --gg-color-text-tertiary: var(--gg-p-slate-500);
+  --gg-color-text-disabled: var(--gg-p-slate-450);
+  --gg-color-text-on-accent: #ffffff;
+  --gg-color-text-on-negative: #111116;
+  --gg-color-border-subtle: rgb(255 255 255 / 8%);
+  --gg-color-border-default: rgb(255 255 255 / 15%);
+  --gg-color-control-off: var(--gg-p-slate-500);
+  --gg-color-border-strong: var(--gg-p-slate-400);
+  /* The fill stays deep enough for white text; text and focus take the lighter step. */
+  --gg-color-accent: var(--gg-p-iris-600);
+  --gg-color-accent-hover: var(--gg-p-iris-500);
+  --gg-color-accent-soft: var(--gg-p-iris-tint);
+  --gg-color-accent-ink: var(--gg-p-iris-300);
+  --gg-color-accent-line: var(--gg-p-iris-line);
+  --gg-color-focus: var(--gg-p-iris-300);
+  --gg-color-action: var(--gg-color-accent);
+  --gg-color-action-ink: var(--gg-color-text-on-accent);
+  --gg-color-positive: #3dd68c;
+  --gg-color-negative: #ff6b70;
+  --gg-color-warning: #e8b04c;
+  --gg-color-info: #5c9dff;
+  --gg-color-positive-soft: #14342a;
+  --gg-color-negative-soft: #3a1f23;
+  --gg-color-warning-soft: #382f1b;
+  --gg-color-info-soft: #1a2946;
+  --gg-color-face: #7c69fa;
+  --gg-color-face-ink: #15112f;
+  --gg-color-face-detail: #ffffff;
+  --gg-color-face-01: #7c69fa;
+  --gg-color-face-02: #2aa3ad;
+  --gg-color-face-03: #729a4c;
+  --gg-color-face-04: #4a9acb;
+  --gg-color-face-05: #d97a40;
+  --gg-color-face-06: #76819e;
+  --gg-color-face-07: #ad8a1b;
+  --gg-color-face-08: #bb62d2;
+  --gg-color-face-09: #da5f95;
+  --gg-color-face-10: #a8775a;
+  --gg-color-map-bg: #0d0d11;
+  --gg-color-map-company: #6ea6ea;
+  --gg-color-map-product: #a98ae8;
+  --gg-color-map-technology: #cfc057;
+  --gg-color-map-industry: #5cc0dc;
+  --gg-color-map-person: #e889b4;
+  --gg-color-map-event: #5cc5b0;
+  --gg-color-map-metric: rgb(92 197 176 / 55%);
+  --gg-color-map-market: #86c86e;
+  --gg-color-map-other: var(--gg-p-slate-500);
+  --gg-color-map-principle: var(--gg-p-amber-400);
+  --gg-color-map-method: var(--gg-p-amber-400);
+  --gg-color-map-perspective: var(--gg-p-amber-300);
+  --gg-color-map-subject: var(--gg-p-amber-400);
+  --gg-color-map-idea: var(--gg-p-amber-400);
+  --gg-color-map-followed-ring: var(--gg-p-slate-900);
+  --gg-color-map-edge: rgb(241 241 246 / 12%);
+  --gg-color-map-edge-active: rgb(241 241 246 / 55%);
+  --gg-color-disagree: #ff6b70;
+  --gg-color-map-edge-disputed: var(--gg-color-disagree);
+  --gg-color-map-label: #dcdce6;
+  --gg-color-map-label-halo: rgb(13 13 17 / 85%);
+  --gg-color-map-new-glow: rgb(169 155 255 / 40%);
+  --gg-color-map-dim: 0.22;
+  --gg-shadow-xs: 0 1px 2px rgb(0 0 0 / 20%);
+  --gg-shadow-sm: 0 4px 16px rgb(0 0 0 / 24%);
+  --gg-shadow-md: 0 2px 6px rgb(0 0 0 / 30%), 0 12px 36px rgb(0 0 0 / 40%);
+  --gg-shadow-lg: 0 2px 6px rgb(0 0 0 / 40%), 0 18px 48px rgb(0 0 0 / 55%);
+  /* A dark card is a lighter surface with a hairline and no shadow. */
+  --gg-shadow-card: 0 0 transparent;
+  color-scheme: dark;
+}
+
+/* Up and down follow data-price-colors, which the renderer resolves from the
+   appearance.price_colors setting (auto follows the interface locale). They mean price
+   direction only, and never colour alone: a change also carries a sign and a glyph.
+   data-price-preview draws one choice in place, as Settings › Appearance samples each. */
+:root,
+:root[data-price-colors="green-up"],
+[data-price-preview="green-up"] {
+  --gg-color-price-up: var(--gg-color-positive);
+  --gg-color-price-down: var(--gg-color-negative);
+  --gg-color-price-up-soft: var(--gg-color-positive-soft);
+  --gg-color-price-down-soft: var(--gg-color-negative-soft);
+}
+
+:root[data-price-colors="red-up"],
+[data-price-preview="red-up"] {
+  --gg-color-price-up: var(--gg-color-negative);
+  --gg-color-price-down: var(--gg-color-info);
+  --gg-color-price-up-soft: var(--gg-color-negative-soft);
+  --gg-color-price-down-soft: var(--gg-color-info-soft);
+}
+
+/* The only shadcn mapping; theme values resolve through semantic tokens. */
+:root {
+  --background: var(--gg-color-bg-app);
+  --foreground: var(--gg-color-text-primary);
+  --card: var(--gg-color-bg-raised);
+  --popover: var(--gg-color-bg-raised);
+  --card-foreground: var(--gg-color-text-primary);
+  --popover-foreground: var(--gg-color-text-primary);
+  --primary: var(--gg-color-accent);
+  --primary-foreground: var(--gg-color-text-on-accent);
+  --secondary: var(--gg-color-bg-hover);
+  --shadcn-muted: var(--gg-color-bg-hover);
+  --secondary-foreground: var(--gg-color-text-primary);
+  --muted-foreground: var(--gg-color-text-secondary);
+  --shadcn-accent: var(--gg-color-bg-hover);
+  --accent-foreground: var(--gg-color-text-primary);
+  --destructive: var(--gg-color-negative);
+  --border: var(--gg-color-border-subtle);
+  --input: var(--gg-color-border-default);
+  --ring: var(--gg-color-focus);
+  --sidebar: var(--gg-color-bg-sidebar);
+  --sidebar-foreground: var(--gg-color-text-primary);
+  --sidebar-primary: var(--gg-color-accent);
+  --sidebar-primary-foreground: var(--gg-color-text-on-accent);
+  --sidebar-accent: var(--gg-color-bg-hover);
+  --sidebar-accent-foreground: var(--gg-color-text-primary);
+  --sidebar-border: var(--gg-color-border-subtle);
+  --sidebar-ring: var(--gg-color-focus);
+  --chart-1: var(--gg-color-map-company);
+  --chart-2: var(--gg-color-map-product);
+  --chart-3: var(--gg-color-map-event);
+  --chart-4: var(--gg-color-map-person);
+  --chart-5: var(--gg-color-map-other);
+}
+
+/* Figures line up (X10): tables, receipts, the Map stats, briefing rows, attention counts, quotes, clocks and palette captions. */
+.gg-num, table, .chat-receipt, .map-stats, .briefing-sections, .needs-attention, .command-palette-row small, .following-quote, .asset-quote, .price-chart, .deep-research-header-clock, .loupist-citation { font-variant-numeric: tabular-nums; }
+:root:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
+/* The UI font has no Hangul: Apple SD Gothic Neo rounds 450/520 up to Medium/SemiBold, so Korean reads heavier than Latin. */
+:root:lang(ko) { --gg-weight-regular: 400; --gg-weight-medium: 500; --gg-weight-semibold: 560; --gg-weight-strong: 600; --gg-leading-reading: 28px; }
+* { box-sizing: border-box; }
+html, body, #root { min-height: 100%; margin: 0; }
+body {
+  font-size: var(--gg-text-body);
+  min-width: 320px;
+  min-height: 100vh;
+  overflow: hidden;
+  color: var(--gg-color-text-primary);
+  background: var(--gg-color-bg-app);
+}
+button, input, textarea, select {
+  transition-duration: var(--gg-motion-fast);
+  transition-property: background-color, border-color, box-shadow, color, opacity, transform;
+  transition-timing-function: var(--gg-ease-out);
+}
+[data-slot="button"], [data-slot="select-trigger"], [data-slot="dropdown-menu-item"], [data-slot="select-item"] {
+  font-family: var(--gg-font-ui);
+  font-size: var(--gg-text-control);
+  font-weight: var(--gg-weight-medium);
+}
+/* Elevation: a light card carries a hairline and a soft shadow; a dark card only the hairline. */
+[data-slot="card"] { --tw-shadow: var(--gg-shadow-card); }
+[data-slot="select-content"], [data-slot="dropdown-menu-content"] {
+  font-family: var(--gg-font-ui);
+  border-radius: var(--gg-radius-md);
+  box-shadow: var(--gg-shadow-md);
+}
+/* Authoritative keyboard focus, including links, canvas and composite controls. */
+:focus-visible {
+  outline: 2px solid var(--gg-color-focus) !important;
+  outline-offset: 2px !important;
+  --tw-ring-shadow: 0 0 transparent !important;
+}
+/* A heading is not interactive: when a script moves focus there to announce a new page, it draws no ring. */
+:is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus-visible { outline: none !important; }
+/* Inset the field outline over its resting border so focus paints one contour. */
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):focus-visible {
+  outline-offset: -2px !important;
+}
+@media (forced-colors: active) {
+  :focus-visible { outline-color: CanvasText !important; }
+}
+/* An option list shows the option under the pointer or the arrow keys by its highlight (`focus:bg-accent`),
+   as a macOS pop-up menu does: the list and its options draw no ring, which the list's scrolling edge would clip. */
+[data-slot="select-content"]:focus-visible, [data-slot="select-item"]:focus-visible { outline: none !important; }
+@media (forced-colors: active) {
+  [data-slot="select-item"]:focus { outline: 2px solid Highlight !important; outline-offset: -2px !important; }
+}
+/* A menu takes focus itself when a press opens it; its items show keyboard focus, so the menu never rings. */
+[data-slot="dropdown-menu-content"]:focus-visible { outline: none !important; }
+/* A menu trigger and items that a press reached (`lib/inputModality`) show no ring, even where WebKit counts
+   the focus a script moved as keyboard focus; keys still do. The triggers that carry it are ghost buttons,
+   so their focus border goes too. */
+[data-input="pointer"]:focus-visible { outline: none !important; border-color: transparent !important; }
+[data-slot="dropdown-menu-content"][data-input="pointer"] :focus-visible { outline: none !important; }
+button:disabled { cursor: not-allowed; opacity: 0.48; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --gg-motion-instant: 0ms;
+    --gg-motion-fast: 0ms;
+    --gg-motion-normal: 0ms;
+    --gg-motion-slow: 0ms;
+    --gg-motion-word: 0ms;
+    --gg-motion-word-stagger: 0ms;
+    --gg-motion-settle: 0ms;
+    --gg-motion-stagger: 0ms;
+    --gg-motion-tick-delay: 0ms;
+    --gg-motion-breath: 0ms;
+    --gg-motion-map-enter: 0ms;
+    --gg-motion-map-stagger: 0ms;
+  }
+  *, *::before, *::after {
+    animation-duration: 0ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--gg-motion-instant) !important;
+    transition-property: opacity !important;
+    scroll-behavior: auto !important;
+  }
+  /* Motion stops everywhere; a spinner stays on screen as a static glyph, and its role="status" label carries the state. */
+  .animate-spin { animation: none !important; }
+}
+@keyframes gg-map-enter-reduced { from { opacity: 0; } to { opacity: 1; } }

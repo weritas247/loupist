@@ -1,0 +1,33 @@
+{
+  "name": "loupist-e2e-tools",
+  "private": true,
+  "version": "0.0.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.0 <27"
+  },
+  "scripts": {
+    "test:live-journeys": "./run-native-live-journeys.sh",
+    "test:native": "./run-native-smoke.sh",
+    "test:native:full": "./run-native-smoke.sh --full",
+    "test:native:release": "./run-native-smoke.sh --release-renderer",
+    "test:persistence:release": "./run-native-persistence.sh --release-renderer",
+    "test:persistence": "./run-native-persistence.sh",
+    "test:case": "./run-native-case.sh",
+    "verify-security": "node verify-security.mjs"
+  },
+  "devDependencies": {
+    "webdriverio": "10.1.0"
+  },
+  "overrides": {
+    "minimatch": "11.0.4",
+    "puppeteer-core": "25.16.0",
+    "basic-ftp": "6.2.5",
+    "glob": "14.0.3",
+    "ip-address": "10.7.6",
+    "cheerio": {
+      "undici": "7.30.1"
+    }
+  }
+}

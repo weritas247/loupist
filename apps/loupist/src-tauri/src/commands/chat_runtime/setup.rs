@@ -1,0 +1,1383 @@
+//! Setup phase: validate the request, admit the run, resolve the Loupist,
+//! Chat, model and authority, and durably append the user turn. The turn is
+//! frozen once here; Pi, broker and cache views derive from it.
+use super::*;
+use crate::commands::{loupist_configuration, ChatConnectorAuthority};
+use crate::{
+    agent_harness::{workspace::AgentWorkspaceSnapshot, AgentHostContext},
+    chat::activity::ActivityRecorder,
+    chat::surface::ChatSurface,
+    commands::{attachments::PreparedChatAttachment, knowledge::HostMemoryContext},
+    domain::{ChatSession, LoupistProfile},
+    fs::loupist_root::{profile_workspace, BoundLoupistRoot},
+    knowledge::WorkingNote,
+    providers::catalog::ConfiguredModel,
+};
+
+pub(super) struct PreparedChatTurn {
+    pub execution: PiExecutionConfig,
+    pub context: AgentHostContext,
+    pub skill_files: Vec<PathBuf>,
+    pub connector_authority: ChatConnectorAuthority,
+    pub web_search_policy: crate::web::WebSearchPolicy,
+    pub bound_workspace: BoundLoupistRoot,
+    pub runtime_policy_sha256: String,
+    pub runtime_surface_sha256: String,
+    pub appearance: crate::scoped_config::ResolvedAppearanceConfig,
+    /// Chat defaults' deep research limit, read with the rest of this turn's configuration.
+    pub deep_research_minutes: u32,
+}
+
+impl PreparedChatTurn {
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve(
+        state: &AppState,
+        request: &ChatSendRequest,
+        profile: &LoupistProfile,
+        mut execution: PiExecutionConfig,
+        prompt: &str,
+        surface: ChatSurface,
+        learning: Option<&crate::scheduled_tasks::types::Task>,
+        phase: &mut ChatStartPhase,
+    ) -> Result<Self, CommandError> {
+        *phase = ChatStartPhase::Configuration;
+        let config = loupist_configuration(state, &profile.id)?;
+        let skill_ids = config.enabled_skill_ids();
+        let mut run_skill_ids = agent_harness::run_skill_ids(&skill_ids).map_err(map_internal)?;
+        if learning.is_some() && !run_skill_ids.iter().any(|id| id == "learning") {
+            run_skill_ids.push("learning".into());
+        }
+        let agent_root =
+            execution.artifacts.system_prompt.parent().ok_or_else(|| {
+                CommandError::new("pi_unavailable", "Pi agent resource is invalid")
+            })?;
+        let skill_files = agent_harness::resolve_skill_paths(agent_root, &run_skill_ids)
+            .map_err(|error| CommandError::new("pi_unavailable", error.to_string()))?;
+        *phase = ChatStartPhase::ConnectorAuthority;
+        let mut connector_authority = capture_chat_connector_authority(state, &profile.id)?;
+        let program = learning.and_then(|task| task.program.as_ref());
+        if let Some(program) = program {
+            connector_authority.restrict_to_learning_scope(program);
+        }
+        let capabilities = &connector_authority.capability_ids;
+        let web_search_policy = if capabilities.iter().any(|id| id == "community.web-research") {
+            crate::marketplace::web_research_policy(state)?
+        } else {
+            crate::web::WebSearchPolicy::default()
+        };
+        *phase = ChatStartPhase::WorkspaceContext;
+        let bound_workspace = profile_workspace(profile)?;
+        let workspace = agent_harness::workspace::workspace_snapshot_with_preferences(
+            bound_workspace.path(),
+            &state.artifacts.app_data_dir,
+            &config.skills,
+        )
+        .map_err(map_internal)?;
+        let mut context = chat_host_context(
+            request,
+            prompt,
+            surface,
+            &skill_ids,
+            capabilities,
+            workspace,
+        )?;
+        let kis_source = crate::finance_data::KIS_SOURCE_ID;
+        let kis_real = capabilities.iter().any(|id| id == kis_source)
+            && crate::marketplace::connector_config_value(state, kis_source, "environment")
+                .ok()
+                .flatten()
+                .as_deref()
+                == Some("real");
+        context.agent_runtime = context.agent_runtime.with_kis_dividend_calendar(kis_real);
+        context
+            .agent_runtime
+            .mark_saved_keys_needing_permission(&connector_authority.saved_keys_needing_permission)
+            .map_err(map_internal)?;
+        let runtime_policy_sha256 = pi_session_cache_runtime_policy_sha256(
+            request.as_of.as_deref(),
+            web_search_policy,
+            &context.workspace.digest,
+            &config.execution_digest(),
+        )?;
+        let runtime_surface_sha256 = crate::util::sha256(
+            format!(
+                "{}:{}",
+                pi_session_cache_runtime_surface_sha256(capabilities, kis_real)?,
+                context.surface.name()
+            )
+            .as_bytes(),
+        );
+        execution.pi_settings = config.pi;
+        Ok(Self {
+            execution,
+            skill_files,
+            connector_authority,
+            web_search_policy,
+            bound_workspace,
+            runtime_policy_sha256,
+            runtime_surface_sha256,
+            appearance: config.appearance,
+            deep_research_minutes: config.chat.deep_research_minutes,
+            context,
+        })
+    }
+}
+
+pub(super) fn chat_host_context(
+    request: &ChatSendRequest,
+    prompt: &str,
+    surface: ChatSurface,
+    skill_ids: &[String],
+    capabilities: &[String],
+    workspace: AgentWorkspaceSnapshot,
+) -> Result<AgentHostContext, CommandError> {
+    let agent_harness =
+        agent_harness::snapshot("chat", skill_ids, capabilities).map_err(map_internal)?;
+    let agent_runtime = surface.restrict(
+        agent_harness::AgentRuntimeProfile::new(
+            "chat",
+            request.use_memory,
+            request.update_memory,
+            capabilities,
+        )
+        .map_err(map_internal)?,
+    );
+    let preload_component_ids = agent_harness::preload_component_ids_for_mentions(
+        &request.mentioned_connection_ids,
+        capabilities,
+        &agent_runtime,
+    )
+    .map_err(map_internal)?;
+    Ok(AgentHostContext {
+        agent_harness,
+        agent_runtime,
+        workspace,
+        preload_component_ids,
+        // Parse only raw current user intent, before attachments/history.
+        explicit_skill_names: agent_harness::explicit_skill_names(prompt),
+        surface,
+    })
+}
+
+pub(super) fn record_saved_key_skips(
+    state: &AppState,
+    loupist_id: &str,
+    scheduled_run_id: Option<&str>,
+    runtime: &agent_harness::AgentRuntimeProfile,
+    on_event: &ChatEventSink,
+) -> Result<(), CommandError> {
+    let unavailable = runtime.unavailable_connections.iter().filter(|connection| {
+        connection.reason == Some(agent_harness::UnavailableConnectionReason::SavedKeyPermission)
+    });
+    if let Some(run_id) = scheduled_run_id {
+        for connection in unavailable {
+            state
+                .store
+                .scheduled_run_skip_tool(
+                    loupist_id,
+                    run_id,
+                    &connection.name,
+                    crate::scheduled_tasks::types::SAVED_KEY_PERMISSION_SKIP,
+                )
+                .map_err(map_store)?;
+        }
+    } else if let Ok(mut refusals) = on_event.tool_refusals.lock() {
+        refusals.extend(
+            unavailable.map(|connection| crate::domain::ChatToolRefusal {
+                connection_id: connection.id.clone(),
+                connection_name: connection.name.clone(),
+                tool_name: String::new(),
+                reason: crate::domain::ChatToolRefusalReason::SavedKeyPermission,
+            }),
+        );
+    }
+    Ok(())
+}
+
+fn history_selections(
+    state: &AppState,
+    owner: &str,
+    request: &ChatSendRequest,
+    context: &agent_harness::AgentHostContext,
+) -> Vec<crate::domain::HistoricalSelection> {
+    use crate::domain::{HistoricalSelection, HistoricalSelectionKind};
+
+    let mut selections = Vec::new();
+    if !context.explicit_skill_names.is_empty() {
+        if let Ok(catalog) = crate::commands::skills::list(
+            state,
+            &crate::scoped_config::ConfigScope::Project {
+                loupist_id: owner.into(),
+            },
+        ) {
+            for skill in catalog.skills {
+                if skill.enabled
+                    && !skill.shadowed
+                    && context.explicit_skill_names.contains(&skill.id)
+                {
+                    selections.push(HistoricalSelection {
+                        kind: if skill.source == "bundled" {
+                            HistoricalSelectionKind::BundledSkill
+                        } else {
+                            HistoricalSelectionKind::CustomSkill
+                        },
+                        id: skill.id,
+                        name: skill.name,
+                    });
+                }
+            }
+        }
+    }
+
+    let catalog = crate::marketplace::bundled_catalog().ok();
+    let runtime = &context.agent_runtime;
+    let mut seen = std::collections::BTreeSet::new();
+    for id in &request.mentioned_connection_ids {
+        if !runtime.capability_ids.contains(id) || !seen.insert(id) {
+            continue;
+        }
+        let name = runtime
+            .components
+            .iter()
+            .find(|component| component.id == *id)
+            .map(|component| &component.name)
+            .or_else(|| {
+                catalog
+                    .as_ref()?
+                    .entries
+                    .iter()
+                    .find(|entry| entry.id == *id)
+                    .map(|entry| &entry.name)
+            });
+        if let Some(name) = name {
+            selections.push(HistoricalSelection {
+                kind: HistoricalSelectionKind::Connector,
+                id: id.clone(),
+                name: name.clone(),
+            });
+        }
+    }
+    selections.retain(|s| {
+        !s.name.trim().is_empty() && s.name.len() <= 512 && !s.name.chars().any(char::is_control)
+    });
+    selections.truncate(128);
+    selections
+}
+
+/// Context gathered during setup that launch renders into the turn envelope.
+pub(super) struct TurnEnvelopeInputs {
+    pub appearance: crate::scoped_config::ResolvedAppearanceConfig,
+    pub mentioned_connections: Vec<agent_harness::MentionedConnection>,
+    pub selected_artifact: Option<Value>,
+    pub host_memory: Option<HostMemoryContext>,
+    pub followed: Option<Value>,
+    pub selected_references: Option<Value>,
+    pub working_context: Option<WorkingNote>,
+    /// The Bot's memory of its conversation; Bot turns with Memory on only.
+    pub bot_memory: Option<crate::chat::bot_memory::BotMemoryContext>,
+    /// Preference entries for an unattended run with Memory on.
+    pub standing_preferences: Option<crate::chat::bot_memory::StandingPreferences>,
+    /// Memory the as-of cutoff left out of the automatic context.
+    pub left_out: crate::commands::knowledge::as_of::LeftOut,
+    /// A custom scheduled run's facts about its task's last finished run.
+    pub previous_run: Option<crate::scheduled_tasks::types::PreviousRun>,
+    pub trigger: Option<crate::commands::triggers::TriggerContext>,
+    /// The user's own message on a Bot or research turn they wrote, whose
+    /// writing script the turn context names.
+    pub current_message: Option<String>,
+}
+
+/// Setup → launch handoff: the admitted run, its durable user turn and the
+/// resolved model, authority and context that Pi needs.
+///
+/// Fields with a drop effect follow the order in which setup creates them, and
+/// launch binds them in field order. An early launch exit therefore drops them
+/// as the single command function did: turn resources first, then the
+/// activity log, the Stop and steer channels, and the sink last.
+pub(super) struct AdmittedChatTurn {
+    #[cfg(feature = "eval-harness")]
+    pub pi_agent_data_dir: PathBuf,
+    pub request: ChatSendRequest,
+    pub on_event: ChatEventSink,
+    pub surface: crate::chat::surface::ChatSurface,
+    pub host_handoff: bool,
+    pub untrusted_context: bool,
+    pub handoff_trust: Option<crate::chat::handoff::HandoffTrust>,
+    pub retained_handoff_text: bool,
+    pub chat_started_at: Instant,
+    pub run_id: String,
+    pub chat_controls: ChatControlReceiver,
+    pub cancel: tokio::sync::watch::Receiver<bool>,
+    pub progress_started_at_ms: i64,
+    pub prompt: String,
+    pub prepared_attachments: Vec<PreparedChatAttachment>,
+    pub pi_artifacts: crate::app::PiArtifacts,
+    pub configured_model: ConfiguredModel,
+    pub profile: LoupistProfile,
+    pub pi_execution: PiExecutionConfig,
+    pub skill_files: Vec<PathBuf>,
+    pub connector_authority: ChatConnectorAuthority,
+    pub web_search_policy: crate::web::WebSearchPolicy,
+    /// Held, unused, until launch ends: the workspace stays pinned while Pi starts.
+    pub bound_workspace: BoundLoupistRoot,
+    pub runtime_policy_sha256: String,
+    pub runtime_surface_sha256: String,
+    pub policy: crate::broker::ToolPolicy,
+    pub native_roots: crate::agent_harness::native_policy::NativeRoots,
+    pub host_context: String,
+    pub harness: AgentHarnessSnapshot,
+    pub chat_attachments: PathBuf,
+    pub chat: ChatSession,
+    pub had_prior_messages: bool,
+    pub envelope: TurnEnvelopeInputs,
+    pub activity_recorder: ActivityRecorder,
+    pub memory_revision: Option<String>,
+    pub turn_resources: ChatTurnResources,
+    pub user_message_id: String,
+    pub current_prompt: String,
+    pub current_image_bytes: usize,
+    pub current_pi_images: Vec<PiImageContent>,
+    pub intended_cache: Option<PiSessionCache>,
+    pub should_generate_title: bool,
+    pub continue_plan_path: Option<String>,
+    pub continue_title: Option<String>,
+    pub assistant_message_id: String,
+}
+
+/// An as-of date is a calendar day from 1990-01-01 to today on this device
+/// (docs/runtime/chat-turns.md#turn-authority-and-finalization).
+pub(in crate::commands) fn validate_turn_as_of(as_of: Option<&str>) -> Result<(), CommandError> {
+    crate::commands::knowledge::as_of::Cutoff::requested(as_of).map(|_| ())
+}
+
+pub(in crate::commands) fn validate_deep_research(
+    request: Option<crate::commands::types::ChatDeepResearchRequest>,
+) -> Result<(), CommandError> {
+    match request {
+        Some(request) if !crate::runs::budget::valid_deep_research_minutes(request.minutes) => Err(
+            CommandError::invalid("deepResearch.minutes must be 15, 30 or 60"),
+        ),
+        _ => Ok(()),
+    }
+}
+
+/// The one decision that makes a turn a deep research reply: a research
+/// session reply the user started (not Bot, not a hand-off, not an unattended
+/// run) whose selected Skills include the bundled `deep-research` Skill,
+/// enabled for this turn. Its limit is the request's, else Chat defaults'
+/// (docs/runtime/chat-turns.md#deep-research-time-budget).
+pub(super) fn deep_research_limit(
+    surface: &ChatSurface,
+    host_handoff: bool,
+    selected_skill_names: &[String],
+    enabled_skill_ids: &[String],
+    request: Option<crate::commands::types::ChatDeepResearchRequest>,
+    default_minutes: u32,
+    started_at_ms: i64,
+) -> Option<crate::runs::budget::TimeLimit> {
+    let id = agent_harness::DEEP_RESEARCH_SKILL_ID;
+    (*surface == ChatSurface::Session
+        && !host_handoff
+        && selected_skill_names.iter().any(|name| name == id)
+        && enabled_skill_ids.iter().any(|enabled| enabled == id))
+    .then(|| {
+        crate::runs::budget::TimeLimit::freeze(
+            request.map(|request| request.minutes),
+            default_minutes,
+            tokio::time::Instant::now(),
+            started_at_ms,
+        )
+    })
+}
+
+/// `Err` returns before the user turn is appended. `Break` means the user
+/// turn is durable and its reply already ended (failed, or stopped first).
+pub(super) fn admit_chat_turn(
+    request: impl Into<InteractiveChatSendRequest>,
+    on_event: ChatEventSink,
+    state: &AppState,
+    admission: Option<ChatAdmission>,
+) -> Result<ControlFlow<RunStarted, AdmittedChatTurn>, ChatStartError> {
+    let mut phase = ChatStartPhase::Request;
+    prepare_chat_turn(request.into(), on_event, state, admission, &mut phase)
+        .map_err(|error| ChatStartError { phase, error })
+}
+
+fn prepare_chat_turn(
+    InteractiveChatSendRequest {
+        turn: mut request,
+        replace_last_exchange,
+        edit_message_id,
+        continue_from,
+    }: InteractiveChatSendRequest,
+    mut on_event: ChatEventSink,
+    state: &AppState,
+    admission: Option<ChatAdmission>,
+    phase: &mut ChatStartPhase,
+) -> Result<ControlFlow<RunStarted, AdmittedChatTurn>, CommandError> {
+    // Resolve the eval/live override before admission, events, scratch files
+    // or a durable user message. Launch must not discover this failure after
+    // starting the broker.
+    #[cfg(feature = "eval-harness")]
+    let pi_agent_data_dir = state.pi_agent_data_dir()?;
+    let interactive = admission.is_none();
+    let replace = replace_last_exchange.is_some() || edit_message_id.is_some();
+    if (replace && (!interactive || continue_from.is_some()))
+        || (replace_last_exchange.is_some() && edit_message_id.is_some())
+    {
+        return Err(CommandError::invalid("Chat admission binding changed"));
+    }
+    let chat_started_at = Instant::now();
+    on_event.tool_trace = Arc::default();
+    let run_id = validated_chat_run_id(&request.run_id)?;
+    require_text(&request.loupist_id, "Loupist", 512)?;
+    require_text(&request.thread_id, "Chat thread", 512)?;
+    *phase = ChatStartPhase::RunAdmission;
+    state.ensure_loupist_available(&request.loupist_id)?;
+    // Stop remains available while subsequent setup awaits external processes.
+    let admission = match admission {
+        Some(admission)
+            if admission.run_id == run_id
+                && admission.loupist_id == request.loupist_id
+                && admission.thread_id == request.thread_id =>
+        {
+            admission
+        }
+        Some(_) => return Err(CommandError::invalid("Chat admission binding changed")),
+        None => ChatAdmission::new(state, &run_id, &request.loupist_id, &request.thread_id)?,
+    };
+    let untrusted_context = admission.untrusted_text;
+    let scheduled_turn = admission.scheduled;
+    let previous_run = admission.previous_run;
+    let trigger_context = admission.trigger;
+    let scheduled_followed_ids = admission.scheduled_followed_ids;
+    let scheduled_custom = scheduled_turn.as_ref().is_some_and(|turn| {
+        matches!(
+            turn.task_kind,
+            crate::scheduled_tasks::types::TaskKind::Custom
+                | crate::scheduled_tasks::types::TaskKind::Learning
+        )
+    });
+    let mut handoff = admission.handoff;
+    let host_handoff = handoff.is_some();
+    let registration = admission.registration;
+    let chat_controls = admission.controls;
+    let cancel = registration.cancel;
+    let mut run_lease = registration.lease;
+    *phase = ChatStartPhase::Scratch;
+    let run_scratch = crate::runs::scratch::RunScratch::create(
+        state.artifacts.deletion_root.clone(),
+        &request.loupist_id,
+        &run_id,
+    )?;
+    let progress_started_at_ms = now_ms();
+    *phase = ChatStartPhase::Request;
+    let prompt = if handoff.is_some() {
+        request.prompt.clone()
+    } else {
+        request.prompt.trim().to_owned()
+    };
+    if prompt.len() > MAX_PROMPT_BYTES || prompt.contains('\0') {
+        return Err(CommandError::invalid(format!(
+            "prompt must contain at most {MAX_PROMPT_BYTES} bytes"
+        )));
+    }
+    validate_turn_as_of(request.as_of.as_deref())?;
+    validate_deep_research(request.deep_research)?;
+    let prepared_attachments = prepare_chat_attachments(&request.attachments)?;
+    if prompt.is_empty() && prepared_attachments.is_empty() {
+        return Err(CommandError::invalid(
+            "a prompt or at least one attachment is required",
+        ));
+    }
+    *phase = ChatStartPhase::Model;
+    let level = if request.thinking_level.is_empty() {
+        crate::providers::auto::research_level(
+            state,
+            &request.loupist_id,
+            &request.model_profile_id,
+        )?
+    } else {
+        request.thinking_level.clone()
+    };
+    let pi_execution =
+        state.pi_execution(&request.model_profile_id, &level, &request.run_options)?;
+    if handoff.is_some()
+        && (request.model_profile_id != pi_execution.model.id
+            || request.thinking_level != pi_execution.thinking_level
+            || request.run_options != pi_execution.run_options)
+    {
+        return Err(CommandError::invalid(
+            "the hand-off's selected Chat settings are unavailable",
+        ));
+    }
+    if let Some(admission) = &handoff {
+        request.update_memory &= !admission.trust.dont_save();
+        if request.use_memory {
+            request.pins = crate::commands::knowledge::resolve_handoff_pins(
+                state,
+                &request.loupist_id,
+                &admission.pins,
+            )?;
+        }
+    }
+    let pi_artifacts = pi_execution.artifacts.clone();
+    let configured_model = pi_execution.model.clone();
+    #[cfg(feature = "e2e")]
+    let pi_artifacts = crate::commands::handoff_fixture::select(
+        state,
+        &configured_model.id,
+        host_handoff,
+        pi_artifacts,
+    )?;
+    let has_images = prepared_attachments
+        .iter()
+        .any(|attachment| attachment.record.media_type.starts_with("image/"));
+    if has_images && !configured_model.input.iter().any(|input| input == "image") {
+        return Err(CommandError::invalid(
+            "the selected model does not accept image attachments",
+        ));
+    }
+    if prepared_attachments.iter().any(|attachment| {
+        attachment.record.media_type.starts_with("image/")
+            && !matches!(
+                attachment.record.media_type.as_str(),
+                "image/jpeg" | "image/png" | "image/gif" | "image/webp"
+            )
+    }) {
+        return Err(CommandError::invalid(
+            "image attachment type is unsupported",
+        ));
+    }
+    *phase = ChatStartPhase::WorkspaceContext;
+    let profile = state
+        .store
+        .get_loupist(&request.loupist_id)
+        .map_err(map_store)?
+        .ok_or_else(|| CommandError::not_found("Loupist"))?;
+    let surface = if admission.price_setup {
+        ChatSurface::PriceSetup
+    } else if handoff.as_ref().is_some_and(|admission| {
+        matches!(
+            admission.action,
+            Some(crate::domain::HandoffAction::Link { .. })
+        )
+    }) {
+        ChatSurface::Session
+    } else {
+        ChatSurface::resolve(
+            &request.loupist_id,
+            &request.thread_id,
+            interactive,
+            handoff.as_ref().map(|admission| admission.id.as_str()),
+        )
+    };
+    let scheduled_run = scheduled_turn
+        .as_ref()
+        .map(|turn| {
+            state
+                .store
+                .scheduled_task_run_get(&profile.id, &turn.run_id)
+                .map_err(map_store)
+        })
+        .transpose()?
+        .flatten();
+    let learning_task = scheduled_run
+        .as_ref()
+        .filter(|run| run.kind == crate::scheduled_tasks::types::TaskKind::Learning)
+        .map(|run| {
+            state
+                .store
+                .scheduled_run_task_snapshot(&profile.id, &run.run_id)
+                .map_err(map_store)
+        })
+        .transpose()?
+        .flatten();
+    let setup::PreparedChatTurn {
+        execution: pi_execution,
+        mut context,
+        skill_files,
+        connector_authority,
+        web_search_policy,
+        bound_workspace,
+        runtime_policy_sha256,
+        runtime_surface_sha256,
+        appearance,
+        deep_research_minutes,
+    } = setup::PreparedChatTurn::resolve(
+        state,
+        &request,
+        &profile,
+        pi_execution,
+        if handoff.is_some() { "" } else { &prompt },
+        surface,
+        learning_task.as_ref(),
+        phase,
+    )?;
+    if let Some(run) = scheduled_run.as_ref() {
+        if let Some(budget) = run.budget {
+            let learning = learning_task
+                .as_ref()
+                .and_then(|task| task.program.as_ref().map(|program| (task, program)))
+                .map(|(task, program)| {
+                    crate::scheduled_tasks::learning::build_context(
+                        state,
+                        task,
+                        run,
+                        program,
+                        &appearance.language,
+                    )
+                })
+                .transpose()?;
+            if let Some(learning) = &learning {
+                let omit = |name: &str| match name {
+                    "source_save" => !learning.keeps.sources,
+                    "lens_file" => !learning.keeps.lens,
+                    "thesis_update" | "price_read_save" => {
+                        !learning.keeps.asset_reads || learning.asset_ids.is_empty()
+                    }
+                    _ => false,
+                };
+                context
+                    .agent_runtime
+                    .core_tool_names
+                    .retain(|name| !omit(name));
+                context.agent_runtime.components.retain_mut(|component| {
+                    component.tool_names.retain(|name| !omit(name));
+                    component.kind != "tool" || !component.tool_names.is_empty()
+                });
+                if context.agent_runtime.components.is_empty() {
+                    context
+                        .agent_runtime
+                        .core_tool_names
+                        .retain(|name| name != "capability_load");
+                }
+                if !context
+                    .explicit_skill_names
+                    .iter()
+                    .any(|name| name == "learning")
+                {
+                    context.explicit_skill_names.push("learning".into());
+                }
+            }
+            let wall_elapsed =
+                || Duration::from_millis(now_ms().saturating_sub(run.started_at_ms).max(0) as u64);
+            #[cfg(feature = "eval-harness")]
+            let elapsed = admission
+                .eval_scheduled_admitted
+                .map_or_else(wall_elapsed, |admitted| admitted.elapsed());
+            #[cfg(not(feature = "eval-harness"))]
+            let elapsed = wall_elapsed();
+            context.agent_runtime.budget = Some(budget);
+            run_lease.budget = Some(crate::runs::budget::BudgetLease::bind(
+                &profile.id,
+                &request.thread_id,
+                budget,
+                elapsed,
+                learning,
+            ));
+        }
+    }
+    if run_lease.budget.is_none() {
+        if let Some(limit) = deep_research_limit(
+            &context.surface,
+            host_handoff,
+            &context.explicit_skill_names,
+            &context.agent_harness.skill_ids,
+            request.deep_research,
+            deep_research_minutes,
+            progress_started_at_ms,
+        ) {
+            // From here every way this reply ends stores its `deep`.
+            on_event.set_deep_research(crate::domain::DeepResearchTurn {
+                limit_ms: limit.limit_ms(),
+                reached_limit: false,
+            });
+            run_lease.budget = Some(crate::runs::budget::BudgetLease::bind_time(
+                &profile.id,
+                &request.thread_id,
+                limit,
+            ));
+        }
+    }
+    if !scheduled_custom {
+        context
+            .agent_runtime
+            .core_tool_names
+            .retain(|name| name != "schedule_quiet");
+    }
+    if host_handoff {
+        context
+            .agent_runtime
+            .core_tool_names
+            .retain(|name| name != "ask_user");
+    }
+    if scheduled_turn.is_some() || host_handoff {
+        record_saved_key_skips(
+            state,
+            &profile.id,
+            scheduled_turn.as_ref().map(|turn| turn.run_id.as_str()),
+            &context.agent_runtime,
+            &on_event,
+        )?;
+    }
+    let policy = context.tool_policy(
+        profile.id.clone(),
+        request.thread_id.clone(),
+        request.as_of.clone(),
+        &appearance,
+    );
+    let instruction_roots = (
+        context.workspace.root.clone(),
+        context.workspace.global_root.clone(),
+    );
+    let host_context = serde_json::to_string(&context).map_err(map_internal)?;
+    let mentioned_connections = agent_harness::mentioned_connections(
+        &request.mentioned_connection_ids,
+        &context.agent_runtime,
+    );
+    let historical_selections = if interactive && !host_handoff {
+        history_selections(state, &profile.id, &request, &context)
+    } else {
+        Vec::new()
+    };
+    let surface = context.surface;
+    let harness = context.agent_harness;
+    *phase = ChatStartPhase::Transcript;
+    let chat_attachments = state.loupist_files_root(&profile.id)?.absolute_path(
+        &PathBuf::from("loupists")
+            .join(&profile.id)
+            .join("attachments"),
+    )?;
+    let mut chat = state
+        .store
+        .get_chat(&request.thread_id)
+        .map_err(map_store)?
+        .ok_or_else(|| CommandError::not_found("chat thread"))?;
+    if chat.loupist_id != profile.id {
+        return Err(CommandError::conflict(
+            "chat thread does not belong to the selected Loupist",
+        ));
+    }
+    let expected_chat = chat.clone();
+    let mut original_retry_context = None;
+    if let Some(retry) = &replace_last_exchange {
+        let (user, replacement) =
+            crate::domain::prepare_chat_retry_matching(&expected_chat, now_ms(), Some(retry))
+                .map_err(|error| CommandError::invalid(error.to_string()))?;
+        if user.content.trim() != prompt || user.as_of != request.as_of {
+            return Err(CommandError::conflict("Chat compare-and-swap"));
+        }
+        original_retry_context = user.retry_context.clone();
+        request.selected_artifact = original_retry_context
+            .as_ref()
+            .and_then(|context| context.selected_artifact.clone());
+        request.pins = original_retry_context
+            .as_ref()
+            .map_or_else(Vec::new, |context| context.pins.clone());
+        chat = replacement;
+    }
+    if let Some(message_id) = edit_message_id.as_deref() {
+        chat =
+            super::super::records::prepare_chat_edit(&expected_chat, message_id, None, now_ms())?;
+    }
+    if replace {
+        super::saves::ensure_saves_kept(state, &profile.id, &chat.id, Some(&chat))?;
+    }
+    let (continue_plan_path, continue_title) = continue_from.as_deref().map_or_else(
+        || Ok((None, None)),
+        |source| super::deep_research::prepare_continuation(&mut chat, source),
+    )?;
+    let selected_artifact = match crate::commands::artifact_context::selected_artifact_hint(
+        state.store.as_ref(),
+        &chat.id,
+        request.selected_artifact.as_ref(),
+    ) {
+        Err(error)
+            if replace_last_exchange.is_some()
+                && matches!(
+                    error.code,
+                    crate::app::CommandErrorCode::NotFound | crate::app::CommandErrorCode::Conflict
+                ) =>
+        {
+            None
+        }
+        result => result?,
+    };
+    let had_prior_messages = !chat.messages.is_empty();
+    let retained_handoff_text = chat.messages.iter().any(|message| {
+        message
+            .handoff_note
+            .as_ref()
+            .is_some_and(|note| note.untrusted_id.is_some())
+    });
+    *phase = ChatStartPhase::WorkspaceContext;
+    crate::commands::knowledge::validate_selected_references(&request.pins)?;
+    let cutoff = crate::commands::knowledge::as_of::Cutoff::parse(request.as_of.as_deref());
+    let mut left_out = crate::commands::knowledge::as_of::LeftOut::default();
+    let mut host_memory = crate::commands::knowledge::host_memory_context_for_turn(
+        state,
+        &profile.id,
+        &prompt,
+        request.use_memory,
+        &chat.set_aside_memory,
+        cutoff,
+    )?;
+    if let Some(memory) = &mut host_memory {
+        left_out.merge(std::mem::take(&mut memory.left_out));
+    }
+    let followed = if request.use_memory {
+        Some(agent_harness::followed_context_for(
+            state,
+            &profile.id,
+            scheduled_followed_ids.as_deref(),
+        )?)
+    } else {
+        None
+    };
+    let (selected_references, admitted_pins) = if request.use_memory {
+        crate::commands::knowledge::selected_references_for_turn(state, &profile.id, &request.pins)?
+    } else {
+        (None, Vec::new())
+    };
+    let retry_context = original_retry_context.or_else(|| {
+        (selected_artifact.is_some() || !admitted_pins.is_empty()).then(|| {
+            crate::commands::types::ChatRetryContext {
+                selected_artifact: request
+                    .selected_artifact
+                    .clone()
+                    .filter(|_| selected_artifact.is_some()),
+                pins: admitted_pins,
+            }
+        })
+    });
+    if let Some(admission) = &mut handoff {
+        if (untrusted_context
+            || retained_handoff_text
+            || host_memory
+                .as_ref()
+                .is_some_and(|memory| memory.shared_pauses))
+            && admission.note.untrusted_id.is_none()
+        {
+            admission.note.untrusted_id = Some(crate::custom_connections::taint::fresh_id());
+        }
+    }
+    // The Bot carries its conversation in Bot memory, not a research working note.
+    let working_context = if request.use_memory && !surface.is_bot() {
+        crate::commands::knowledge::current_working_context(state, &profile.id, &chat.id)?.filter(
+            |note| {
+                // Under an as-of date, a working note written later is left out.
+                let known = cutoff.is_none_or(|cutoff| cutoff.recorded(note.recorded_at_ms));
+                if !known {
+                    left_out.notes.insert(note.research_id.clone());
+                }
+                known
+            },
+        )
+    } else {
+        None
+    };
+    // An earlier reply's pending save: the messages it was offered are not
+    // offered again, and the entries it resolves or forgets are not shown.
+    let (pending_review, leaving) = if surface.is_bot() && request.use_memory {
+        super::saves::pending_bot_memory(state, &profile.id, &chat.id)?
+    } else {
+        Default::default()
+    };
+    let bot_memory = (surface.is_bot() && request.use_memory).then(|| {
+        let context =
+            crate::chat::bot_memory::context_after(&chat, cutoff, &pending_review, &leaving);
+        left_out.notes.extend(context.left_out.iter().cloned());
+        // A turn that cannot keep anything is not asked to review.
+        if request.update_memory {
+            context
+        } else {
+            context.without_review()
+        }
+    });
+    let standing_preferences = standing_preferences_for_turn(
+        state,
+        &profile.id,
+        &chat,
+        &surface,
+        request.use_memory,
+        cutoff,
+    )?;
+    let execution_session =
+        ChatExecutionSession::prepare(state.artifacts.deletion_root.clone(), &chat)?;
+    // Validate activity storage before accepting the user turn, so a local
+    // storage failure cannot leave a canonical request without a response.
+    let activity_recorder = crate::chat::activity::ActivityRecorder::new(
+        state.loupist_files_root(&profile.id)?.as_ref(),
+        &profile.id,
+        &chat.id,
+        &run_id,
+        bound_workspace.path(),
+    )?;
+    let memory_revision = host_memory.as_ref().map(|memory| memory.revision.clone());
+    let turn_resources = ChatTurnResources::new(run_lease, run_scratch, execution_session);
+    let native_roots = crate::agent_harness::native_policy::NativeRoots::new(
+        &instruction_roots.0,
+        &instruction_roots.1,
+        &state.artifacts.app_data_dir,
+        &state
+            .store
+            .loupist_data_dir(&profile.id)
+            .map_err(map_store)?,
+        &turn_resources
+            .pi_session()
+            .runtime_working_directory()
+            .join("temp"),
+        &chat_attachments.join(&chat.id),
+        host_home().as_deref(),
+    )
+    .with_agent_skills(
+        &pi_artifacts
+            .system_prompt
+            .parent()
+            .ok_or_else(|| CommandError::internal("Pi agent resource is invalid"))?
+            .join("skills"),
+    );
+    let timestamp = now_ms().max(chat.updated_at_ms + 1);
+    let user_message_id = new_id("message");
+    let current_prompt = attachment_prompt(
+        &prompt,
+        bound_workspace.path(),
+        &chat_attachments,
+        &chat.id,
+        &user_message_id,
+        &prepared_attachments,
+    );
+    let current_image_bytes = prepared_attachments
+        .iter()
+        .filter(|attachment| attachment.record.media_type.starts_with("image/"))
+        .map(|attachment| attachment.bytes.len())
+        .sum::<usize>();
+    let current_pi_images = prepared_attachments
+        .iter()
+        .filter(|attachment| attachment.record.media_type.starts_with("image/"))
+        .map(|attachment| PiImageContent {
+            data: BASE64.encode(&attachment.bytes),
+            mime_type: attachment.record.media_type.clone(),
+        })
+        .collect::<Vec<_>>();
+    let requested_execution_model = pi_execution.model_lock();
+    if let Some((_, record)) = on_event
+        .run_log
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+    {
+        record.model(&requested_execution_model);
+    }
+    let requested_cache_scope = PiSessionCacheScope {
+        harness_digest: &harness.digest,
+        runtime_policy_sha256: &runtime_policy_sha256,
+        runtime_surface_sha256: &runtime_surface_sha256,
+        connector_authority_sha256: &connector_authority.sha256,
+        memory_access_enabled: request.use_memory,
+        memory_update_enabled: request.update_memory,
+        execution_model: &requested_execution_model,
+    };
+    let intended_cache = connector_authority
+        .cacheable
+        .then(|| chat.pi_session_cache.clone())
+        .flatten()
+        .filter(|cache| cache.matches(&requested_cache_scope));
+    *phase = ChatStartPhase::Transcript;
+    let pending_attachments = persist_chat_attachments(
+        state,
+        &profile.id,
+        &chat.id,
+        &user_message_id,
+        &prepared_attachments,
+    )?;
+    chat.messages.push(ChatMessage {
+        deep: None,
+        tool_refusals: Vec::new(),
+        performance: None,
+        feedback: None,
+        tool_trace: None,
+        retry_context,
+        historical_selections,
+        continued_from: continue_from.clone(),
+        learning_question: None,
+        schedule_receipts: Vec::new(),
+        failure_kind: None,
+        host_composed: false,
+        steer: false,
+        retry_after_seconds: None,
+        delivery: None,
+        replaced_model: None,
+        as_of: request.as_of.clone(),
+        number_checks: Vec::new(),
+        as_of_report: None,
+        alert: None,
+
+        vocabulary: None,
+        handoff: None,
+        research_session_id: None,
+        handoff_note: handoff.as_ref().map(|admission| admission.note.clone()),
+        handoff_action: handoff
+            .as_ref()
+            .and_then(|admission| admission.action.clone()),
+        scheduled: scheduled_turn,
+        link: None,
+        offers: Vec::new(),
+        ask: None,
+        id: user_message_id.clone(),
+        role: ChatRole::User,
+        status: ChatMessageStatus::Complete,
+        content: prompt.clone(),
+        created_at_ms: timestamp,
+        lens_receipts: Vec::new(),
+        memory_refs: Vec::new(),
+        observed_exact_count: 0,
+        refs_truncated: false,
+        refs_digest: memory_refs_digest(&[]).map_err(map_internal)?,
+        memory_update: None,
+        memory_revision: None,
+        execution_model: None,
+        agent_harness: None,
+        attachments: prepared_attachments
+            .iter()
+            .map(|attachment| attachment.record.clone())
+            .collect(),
+        artifact_refs: Vec::new(),
+        evidence_refs: Vec::new(),
+        progress: None,
+    });
+    chat.memory_policy = MemoryPolicy {
+        use_memory: request.use_memory,
+        update_memory: request.update_memory,
+    };
+    // The prior Pi cursor describes the transcript before this user turn. The
+    // user-message CAS durably marks it dirty so a hard crash cannot resume a
+    // generation that Pi may already have mutated. Assistant content and the
+    // replacement cache state are sealed together by the later exact CAS.
+    chat.pi_session_cache = None;
+    // A custom scheduled reply may commit quietly and preserve session recency.
+    if !scheduled_custom {
+        chat.updated_at_ms = timestamp;
+    }
+    let saved = if replace {
+        // Commit the removal and the new request as one exact SQLite CAS.
+        // A concurrent receipt invalidates the snapshot before it can be removed.
+        state
+            .store
+            .replace_chat(&expected_chat, &chat)
+            .map_err(map_store)
+    } else {
+        super::saves::append_after_receipts(state, &expected_chat, &mut chat)
+    };
+    if let Err(error) = saved {
+        if let Some(pending) = pending_attachments {
+            pending.rollback()?;
+        }
+        return Err(error);
+    }
+    if let Some(pending) = pending_attachments {
+        pending.commit();
+    }
+    // A Started event acknowledges the queued submission. Send it once its
+    // request is durable so setup errors can keep the request and show recovery.
+    let _ = on_event.send(ChatStreamEvent::Started {
+        run_id: run_id.clone(),
+    });
+    emit_chat_progress_snapshot(
+        &on_event,
+        &run_id,
+        &ChatProgressProjection::new(progress_started_at_ms)
+            .with_active_plan(continue_plan_path.clone()),
+        0,
+    );
+    on_event.admitted(&chat);
+    // A stopped or failed first reply titles the session from its request,
+    // provisionally: the next finished reply titles it as it would an untitled one.
+    let should_generate_title =
+        chat.takes_reply_title() && (continue_from.is_none() || continue_title.is_some());
+    let assistant_message_id = new_id("message");
+    if state
+        .store
+        .set_loupist_last_model_profile(&profile.id, &configured_model.id, timestamp)
+        .is_err()
+    {
+        on_event.set_failure_kind(ChatFailureKind::StoreFailed);
+        return Ok(ControlFlow::Break(
+            persist_or_emit_failed_chat_with_stop_precedence(
+                state,
+                &on_event,
+                &run_id,
+                &chat.id,
+                &assistant_message_id,
+                memory_revision.clone(),
+                pi_execution.model_lock(),
+                harness.clone(),
+                None,
+            ),
+        ));
+    }
+
+    if *cancel.borrow() {
+        return Ok(ControlFlow::Break(
+            persist_or_emit_failed_chat_with_stop_precedence(
+                state,
+                &on_event,
+                &run_id,
+                &chat.id,
+                &assistant_message_id,
+                memory_revision.clone(),
+                pi_execution.model_lock(),
+                harness.clone(),
+                None,
+            ),
+        ));
+    }
+    let current_message = (surface.interactive() && !host_handoff).then(|| prompt.clone());
+    Ok(ControlFlow::Continue(AdmittedChatTurn {
+        #[cfg(feature = "eval-harness")]
+        pi_agent_data_dir,
+        request,
+        on_event,
+        surface,
+        host_handoff,
+        untrusted_context,
+        handoff_trust: handoff.map(|admission| admission.trust),
+        retained_handoff_text,
+        chat_started_at,
+        run_id,
+        chat_controls,
+        cancel,
+        progress_started_at_ms,
+        prompt,
+        prepared_attachments,
+        pi_artifacts,
+        configured_model,
+        profile,
+        pi_execution,
+        skill_files,
+        connector_authority,
+        web_search_policy,
+        bound_workspace,
+        runtime_policy_sha256,
+        runtime_surface_sha256,
+        policy,
+        native_roots,
+        host_context,
+        harness,
+        chat_attachments,
+        chat,
+        had_prior_messages,
+        envelope: TurnEnvelopeInputs {
+            appearance,
+            mentioned_connections,
+            selected_artifact,
+            host_memory,
+            followed,
+            selected_references,
+            working_context,
+            bot_memory,
+            standing_preferences,
+            left_out,
+            previous_run,
+            trigger: trigger_context,
+            current_message,
+        },
+        activity_recorder,
+        memory_revision,
+        turn_resources,
+        user_message_id,
+        current_prompt,
+        current_image_bytes,
+        current_pi_images,
+        intended_cache,
+        should_generate_title,
+        continue_plan_path,
+        continue_title,
+        assistant_message_id,
+    }))
+}
+
+/// Preference entries from the home Thread, for an unattended run with Memory
+/// on. A private turn and every interactive surface receive none. The run's
+/// own chat is not a source: only the home Thread's stored preferences are.
+fn standing_preferences_for_turn(
+    state: &AppState,
+    profile_id: &str,
+    chat: &crate::domain::ChatSession,
+    surface: &ChatSurface,
+    use_memory: bool,
+    cutoff: Option<crate::commands::knowledge::as_of::Cutoff>,
+) -> Result<Option<crate::chat::bot_memory::StandingPreferences>, CommandError> {
+    if surface.interactive() || !use_memory {
+        return Ok(None);
+    }
+    let home_id = crate::chat::home::home_thread_id(profile_id);
+    let loaded = if chat.id == home_id {
+        None
+    } else {
+        state
+            .store
+            .get_chat(&home_id)
+            .map_err(map_store)?
+            .filter(|row| row.loupist_id == profile_id)
+    };
+    let home = if chat.id == home_id {
+        chat
+    } else {
+        match loaded.as_ref() {
+            Some(home) => home,
+            None => return Ok(None),
+        }
+    };
+    let (_, leaving) = super::saves::pending_bot_memory(state, profile_id, &home.id)?;
+    Ok(crate::chat::bot_memory::standing_preferences(
+        true, true, home, cutoff, &leaving,
+    ))
+}
+
+/// The host user's home folder, as the extension resolves `~` (Node's
+/// `homedir()` reads the same variable).
+fn host_home() -> Option<PathBuf> {
+    let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(variable)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+}
+
+#[cfg(test)]
+mod deep_research_tests {
+    use super::*;
+    use crate::commands::types::ChatDeepResearchRequest;
+
+    fn names(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_removed_custom_skill_keeps_its_saved_display_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = AppState::for_test(temp.path().join("app"));
+        let workspace = temp.path().join("workspace");
+        let owner = "loupist-history";
+        crate::test_fixtures::create_folder_loupist(&state.store, owner, &workspace);
+        let skill = workspace.join(".loupist/skills/freight-review");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: freight-review\ndescription: Review freight cost changes.\n---\nReview the inputs.").unwrap();
+        std::fs::create_dir_all(skill.join("agents")).unwrap();
+        std::fs::write(
+            skill.join("agents/openai.yaml"),
+            "interface:\n  display_name: Freight Review\n",
+        )
+        .unwrap();
+        let request: ChatSendRequest = serde_json::from_value(serde_json::json!({
+            "run_id":"run", "loupist_id":owner, "thread_id":"chat", "prompt":"$freight-review Compare rates",
+            "use_memory":false, "update_memory":false, "model_profile_id":"fixture",
+            "thinking_level":"low", "run_options":{}, "attachments":[]
+        })).unwrap();
+        let snapshot =
+            agent_harness::workspace::workspace_snapshot(&workspace, &state.artifacts.app_data_dir)
+                .unwrap();
+        let context = chat_host_context(
+            &request,
+            &request.prompt,
+            ChatSurface::Session,
+            &[],
+            &[],
+            snapshot,
+        )
+        .unwrap();
+        let selections = history_selections(&state, owner, &request, &context);
+        assert_eq!(
+            selections,
+            [crate::domain::HistoricalSelection {
+                kind: crate::domain::HistoricalSelectionKind::CustomSkill,
+                id: "freight-review".into(),
+                name: "Freight Review".into(),
+            }]
+        );
+        let mut chat = crate::test_fixtures::chat_session("chat", owner);
+        let mut message =
+            crate::test_fixtures::chat_message("request", ChatRole::User, &request.prompt);
+        message.historical_selections = selections;
+        chat.messages.push(message);
+        state.store.create_chat(&chat).unwrap();
+        std::fs::remove_dir_all(&skill).unwrap();
+        assert!(history_selections(&state, owner, &request, &context).is_empty());
+        let saved = state.store.get_chat("chat").unwrap().unwrap();
+        let dto = crate::commands::types::chat_dto(&saved).unwrap();
+        assert_eq!(
+            dto.messages[0].historical_selections[0].name,
+            "Freight Review"
+        );
+        assert!(context.agent_runtime.capability_ids.is_empty());
+    }
+
+    #[test]
+    fn only_a_session_reply_that_selects_the_enabled_skill_gets_a_time_budget() {
+        let enabled = names(&["research", "deep-research"]);
+        // The composer's chip and the `/` Skill list both put the Skill's
+        // mention in the prompt; the request's Skill list is read from it.
+        let selected =
+            agent_harness::explicit_skill_names("$deep-research ¿Cómo cambió la oferta de litio?");
+        let limit =
+            |surface: ChatSurface, handoff, selected: &[String], enabled: &[String], request| {
+                deep_research_limit(&surface, handoff, selected, enabled, request, 30, 7)
+                    .map(|limit| (limit.limit_ms(), limit.started_at_ms))
+            };
+        let session = || ChatSurface::Session;
+        assert_eq!(
+            limit(session(), false, &selected, &enabled, None),
+            Some((1_800_000, 7))
+        );
+        assert_eq!(
+            limit(
+                session(),
+                false,
+                &selected,
+                &enabled,
+                Some(ChatDeepResearchRequest { minutes: 15 })
+            ),
+            Some((900_000, 7))
+        );
+        // An ordinary reply, even one that names a limit, has no time budget.
+        let ordinary = agent_harness::explicit_skill_names("$research 리튬 공급");
+        assert_eq!(
+            limit(
+                session(),
+                false,
+                &ordinary,
+                &enabled,
+                Some(ChatDeepResearchRequest { minutes: 60 })
+            ),
+            None
+        );
+        assert_eq!(
+            limit(session(), false, &selected, &names(&["research"]), None),
+            None
+        );
+        // Bot, a hand-off and every unattended run stay ordinary (9.4 "Out").
+        for surface in [
+            ChatSurface::Bot,
+            ChatSurface::Scheduled,
+            ChatSurface::PriceSetup,
+            ChatSurface::Delegated {
+                handoff_id: "handoff-1".into(),
+            },
+        ] {
+            assert_eq!(limit(surface, false, &selected, &enabled, None), None);
+        }
+        assert_eq!(limit(session(), true, &selected, &enabled, None), None);
+    }
+
+    #[test]
+    fn a_request_may_name_only_an_offered_limit() {
+        assert!(validate_deep_research(None).is_ok());
+        for minutes in [15, 30, 60] {
+            assert!(validate_deep_research(Some(ChatDeepResearchRequest { minutes })).is_ok());
+        }
+        for minutes in [0, 20, 120] {
+            assert!(validate_deep_research(Some(ChatDeepResearchRequest { minutes })).is_err());
+        }
+    }
+}

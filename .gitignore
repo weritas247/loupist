@@ -1,0 +1,114 @@
+# Rust
+/target/
+
+# Generated artifacts and coverage
+/dist/
+/coverage/
+/output/
+*.profraw
+*.profdata
+*.log
+*.tsbuildinfo
+
+# Share Markdown in the maintained guide areas. Other folders, local evidence
+# and non-Markdown output under docs stay private by default.
+/docs/*
+!/docs/*.md
+!/docs/agent/
+!/docs/analysis/
+!/docs/capabilities/
+!/docs/dev/
+!/docs/knowledge/
+!/docs/runtime/
+!/docs/ui/
+/docs/*/*
+!/docs/*/*.md
+/docs/**/.*
+
+# Local environments and secrets
+/.cargo/
+/.venv/
+*.egg-info/
+/tmp/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+auth.json
+credentials.json
+**/.loupist/
+*.local
+
+# Incidental maintainer caches
+/_workspace/
+/plan/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+
+# Loupist generated app artifacts (nested paths are not covered by /target)
+/apps/loupist/dist/
+/apps/loupist/coverage/
+/apps/loupist/src-tauri/target/
+/apps/loupist/src-tauri/gen/
+/apps/loupist/src-tauri/resources/pi-runtime/
+/apps/loupist/src-tauri/resources/embed_assets/
+/apps/loupist/.playwright-cli/
+/apps/loupist/output/
+/apps/loupist/evals/output/
+/apps/loupist/evals/agent/baselines/
+/apps/loupist/e2e/artifacts/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+attachments/
+current-session.json
+**/__snapshots__/
+*.snap
+playwright-report/
+test-results/
+blob-report/
+*.dmg
+*.exe
+
+# Private agent state. Shared instructions and host setup travel with Git.
+AGENTS.md
+agents.md
+!/AGENTS.md
+AGENTS.override.md
+CLAUDE.local.md
+/.playwright-cli/
+/.claude/*
+!/.claude/settings.json
+/.agents/
+/.grok/
+/.codex/*
+!/.codex/environments/
+/.codex/environments/*
+!/.codex/environments/environment.toml
+/.cursor/*
+!/.cursor/worktrees.json
+!/.cursor/environment.json
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+/apps/loupist/python-worker/target/
+/apps/loupist/src-tauri/resources/python-runtime/
+# CI-only inventory of unsigned staged runtimes.
+/apps/loupist/src-tauri/resources/.ci-runtime-cache.*
+
+# Local review and evaluation working notes.
+/.audit/

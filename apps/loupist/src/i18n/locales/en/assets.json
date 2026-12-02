@@ -1,0 +1,204 @@
+{
+  "_status": "translated",
+  "page": {
+    "label": "{{name}} asset page",
+    "checkNow": "Check now",
+    "checking": "Checking {{name}}…",
+    "follow": "Follow",
+    "watching": "Following",
+    "more": "More",
+    "showAll": "Show all",
+    "options": "More for this item"
+  },
+  "thesis": {
+    "title": "Your thesis",
+    "read": "{{loupist}}'s read",
+    "hint": "Your reasons for following it, and the lines that would change your mind."
+  },
+  "verdict": {
+    "holding": "Holding up",
+    "weakening": "Weakening",
+    "challenged": "Challenged",
+    "broken": "Broken",
+    "since": "{{verdict}} since {{date}}",
+    "unreviewed": "Not reviewed yet",
+    "undo": "Undo",
+    "undone": "Back to {{verdict}} · you undid the {{date}} change",
+    "chipLabel": "{{loupist}}'s read: {{verdict}}, step {{step}} of 4",
+    "chipLabelPlain": "{{verdict}}, step {{step}} of 4"
+  },
+  "reasons": {
+    "title": "Why you follow it",
+    "add": "Add a reason",
+    "meta": "Written {{date}} · from “{{chat}}”",
+    "written": "Written {{date}}",
+    "label": "Your reason"
+  },
+  "lines": {
+    "title": "What would change your mind",
+    "add": "Add a line",
+    "notChecked": "Not checked yet",
+    "notCrossed": "Not crossed · last {{value}} ({{date}})",
+    "crossed": "Crossed {{date}} · {{value}}",
+    "crossedReason": "crossed your line: {{claim}} ({{value}}, {{date}})",
+    "empty": "Add a line you'd want to know about."
+  },
+  "noThesis": {
+    "body": "You haven't written why you follow {{name}}. A few reasons and one line that would change your mind are enough.",
+    "inChat": "Work it out in Chat",
+    "prompt": "Help me write down why I follow {{name}} and what would change my mind. I'm referring to {{symbol}} on {{market}}.",
+    "promptNoTicker": "Help me write down why I follow {{name}} and what would change my mind."
+  },
+  "row": {
+    "move": "{{from}} → {{to}} · {{reason}}"
+  },
+  "history": {
+    "title": "Thesis history",
+    "wrote": "You wrote this thesis"
+  },
+  "error": {
+    "archive": "Couldn't archive this entry. Try again.",
+    "load": "Couldn't open this page.",
+    "retry": "Try again",
+    "checkNow": "Couldn't check {{name}} now. Try again in a moment.",
+    "undo": "Couldn't undo this change. Try again.",
+    "undoStale": "A newer change was made, so this one can't be undone. The page now shows the latest.",
+    "follow": "Couldn't add {{name}} to what you follow. Try again.",
+    "unlink": "Couldn't unlink this page from World. Try again."
+  },
+  "offline": "You're offline. The stored price is shown; Check now works again when you're back online.",
+  "offlineTooltip": "You're offline",
+  "assetPage": {
+    "converted": {
+      "figureCode": "{{code}} {{number}}",
+      "figureWord": "{{number}} {{word}}",
+      "approximate": "≈ {{amount}}",
+      "rate": "1 {{from}} = {{rate}} {{to}}",
+      "source": "{{source}}, {{date}}",
+      "spoken": "About {{amount}}, at {{rate}}, {{source}}"
+    },
+    "ask": {
+      "button": "Ask {{loupist}}",
+      "title": "Ask {{loupist}}",
+      "placeholder": "Ask about {{name}}",
+      "placeholderAny": "Ask a question about it",
+      "send": "Put the question in Bot",
+      "note": "The question goes into Bot's message box. Nothing is sent until you send it.",
+      "suggestions": "Suggested questions",
+      "checkThesis": "Check my thesis",
+      "writeThesis": "Help me write my thesis",
+      "recent": "What changed recently"
+    },
+    "chart": {
+      "label": "Price chart",
+      "range": "Range",
+      "rangeShort": {
+        "1W": "1W",
+        "1M": "1M",
+        "3M": "3M",
+        "6M": "6M",
+        "1Y": "1Y"
+      },
+      "rangeLong": {
+        "1W": "1 week",
+        "1M": "1 month",
+        "3M": "3 months",
+        "6M": "6 months",
+        "1Y": "1 year"
+      },
+      "summary": "{{name}} prices over {{range}}, {{from}} to {{to}}: {{first}} to {{last}} ({{change}}). Low {{low}}, high {{high}}.",
+      "point": "{{date}} · {{value}} · {{change}}",
+      "keys": "Arrow keys read each price.",
+      "failed": "Couldn't load the price chart.",
+      "loading": "Getting price history…",
+      "empty": "No price history saved yet. Check now reads it.",
+      "short": "Only {{number}} prices are stored so far.",
+      "periodChange": "{{range}} change"
+    },
+    "open": "Open",
+    "map": {
+      "label": "World",
+      "suppliers_one": "{{formattedCount}} supplier",
+      "suppliers_other": "{{formattedCount}} suppliers",
+      "customers_one": "{{formattedCount}} customer",
+      "customers_other": "{{formattedCount}} customers",
+      "unlink": "Not this company"
+    }
+  },
+  "saved": {
+    "back": "Back to the chat",
+    "unknown": "Loupist doesn't track an asset with the ticker {{ticker}}. It may have been unfollowed and removed, or the link named another listing.",
+    "ambiguous": "More than one asset you follow has the ticker {{ticker}}. Open the one you mean from Following."
+  },
+  "price": {
+    "kind": {
+      "open": "Open",
+      "high": "High",
+      "low": "Low",
+      "close": "Close",
+      "adjusted_close": "Adjusted close",
+      "last": "Last",
+      "bid": "Bid",
+      "ask": "Ask"
+    },
+    "storedValue": "Stored value",
+    "currencyUnknown": "Currency unknown",
+    "currency": "Currency",
+    "currencyFromListing": "{{currency}}, from the listing on {{exchange}}; the price result states none.",
+    "none": "No price yet. Select Check now or Find a price to have {{loupist}} look for a way to read it. If it can't find one, it explains why in Bot.",
+    "failed": "{{loupist}} couldn't read the price last time.",
+    "failedKept": "The latest read from {{connection}} failed. This is the last price it read.",
+    "needsConnection": "The price needs {{connection}}, which is off for this Loupist.",
+    "needsConnectionKept": "{{connection}} is off for this Loupist, so this is the last price it read.",
+    "openConnections": "Open Connections",
+    "setupStarted": "{{loupist}} is looking for a way to read the price of {{name}}. It appears here when it is found.",
+    "followRequired": "Follow this asset to check its price.",
+    "noModel": "{{loupist}} needs an AI account to find a price. Connect one in Settings › AI accounts.",
+    "checked": "Checked {{name}}.",
+    "find": "Find a price"
+  },
+  "calculation": {
+    "formula": "Formula",
+    "inputs": "Inputs",
+    "upstream": "Upstream sources",
+    "openSource": "Open source",
+    "openSavedSource": "Open saved source",
+    "datasetUnavailable": "Saved source is not available in this Loupist.",
+    "unavailable": "Details for this historical source are no longer saved."
+  },
+  "sinceRead": {
+    "title": "Since this read",
+    "recent": "Recent changes",
+    "sinceMove": "Since {{date}}",
+    "days": "30 days",
+    "sinceDate": "Since a date…",
+    "sinceDateLabel": "Since a date",
+    "ended": "Ended",
+    "reopened": "Current again",
+    "added": "Added",
+    "disagreements": "Disagreements",
+    "sections": "Lens sections",
+    "showAll": "Show all {{formattedCount}}",
+    "empty": "Nothing changed in World since {{date}}.",
+    "pending": "World is still reading {{formattedCount}} Sources about {{name}}. More may appear.",
+    "loading": "Loading changes…",
+    "error": "Could not load what changed.",
+    "retry": "Try again",
+    "published": "published {{date}}",
+    "section": "{{page}} · {{section}}"
+  },
+  "reportChanges": {
+    "title": "Changes in the latest report",
+    "pending": "World is still reading this report.",
+    "ended": "Ended by this report",
+    "added": "New in this report",
+    "disagree": "Sources disagree",
+    "notRepeated": "Not repeated in this report",
+    "both_one": "Also stated in both: {{formattedCount}}",
+    "both_other": "Also stated in both: {{formattedCount}}",
+    "showAll": "Show all",
+    "loading": "Loading the comparison…",
+    "error": "Could not compare these reports.",
+    "retry": "Try again"
+  }
+}

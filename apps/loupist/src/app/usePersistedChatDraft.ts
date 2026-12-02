@@ -1,0 +1,196 @@
+import i18n from "@/i18n";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { commandErrorCode } from "../lib/errors";
+import type { ChatArtifactRef, LoupistBridge, StoredChatDraft } from "../types";
+import type { ChatDraft } from "./useChatDrafts";
+
+const MAX_DRAFT_PROMPT_BYTES = 1024 * 1024;
+const MAX_DRAFT_CONTEXT_BYTES = 512 * 1024;
+
+const utf8ByteLength = (text: string) => new TextEncoder().encode(text).length;
+
+export type DraftSaveError = {
+  kind: "too_large" | "save_failed";
+  message: string;
+};
+
+function draftExceedsLimits(snapshot: StoredChatDraft): boolean {
+  if (utf8ByteLength(snapshot.prompt) > MAX_DRAFT_PROMPT_BYTES) return true;
+  if (snapshot.context && utf8ByteLength(JSON.stringify(snapshot.context)) > MAX_DRAFT_CONTEXT_BYTES) return true;
+  return false;
+}
+
+function classifyDraftSaveError(snapshot: StoredChatDraft, cause: unknown): DraftSaveError {
+  const code = commandErrorCode(cause);
+  if (draftExceedsLimits(snapshot) || code === "invalid_request") {
+    return { kind: "too_large", message: i18n.t("chat:chatComposer.draftTooLarge") };
+  }
+  return { kind: "save_failed", message: i18n.t("chat:chatComposer.draftSaveFailed") };
+}
+
+/** The draft record `chat_draft_write` stores. Active and background saves use one shape. */
+export function storedChatDraft(
+  draft: Pick<ChatDraft, "prompt"> & Partial<Pick<ChatDraft, "pins" | "chips" | "inlineReferences" | "asOf">>,
+  artifact?: ChatArtifactRef,
+): StoredChatDraft {
+  const { prompt, pins, chips, inlineReferences, asOf } = draft;
+  return {
+    prompt,
+    context: pins?.length || chips?.length || inlineReferences?.length || asOf || artifact
+      ? { pins: pins ?? [], chips: chips ?? [], inlineReferences: inlineReferences ?? [], asOf, artifact }
+      : undefined,
+  };
+}
+
+type DesiredDraft = {
+  identity: { loupist_id: string; thread_id: string };
+  snapshot: StoredChatDraft;
+  signature: string;
+};
+
+export function usePersistedChatDraft(
+  bridge: LoupistBridge,
+  draft: ChatDraft | null,
+  key: string | null,
+  loupistId: string | null,
+  threadId: string | null,
+  artifact: ChatArtifactRef | undefined,
+  selectArtifact: (key: string, artifact?: ChatArtifactRef) => void,
+  refresh: () => void,
+  writes: RefObject<Promise<void>>,
+): DraftSaveError | null {
+  // Confirmed signatures that the host has durably accepted.
+  const confirmed = useRef(new Map<string, string>());
+  // Signatures currently queued/in-flight per key.
+  const inFlight = useRef(new Map<string, string>());
+  // Latest desired value per key so Undo / A->B->A / thread switch drains until host matches it.
+  const desired = useRef(new Map<string, DesiredDraft>());
+  const activeKeyRef = useRef(key);
+  activeKeyRef.current = key;
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  const [retryTick, setRetryTick] = useState(0);
+  const [saveError, setSaveError] = useState<{ key: string; error: DraftSaveError } | null>(null);
+  const prompt = draft?.prompt ?? "";
+  const pins = draft?.pins;
+  const chips = draft?.chips;
+  const inlineReferences = draft?.inlineReferences;
+  const asOf = draft?.asOf;
+  const snapshot = useMemo(
+    () => storedChatDraft({ prompt, pins, chips, inlineReferences, asOf }, artifact),
+    [prompt, pins, chips, inlineReferences, asOf, artifact],
+  );
+  const signature = useMemo(() => JSON.stringify(snapshot), [snapshot]);
+
+  const activeError = key && saveError?.key === key ? saveError.error : null;
+
+  // Retry transient write failures on window focus, online recovery, or visibility restoration
+  // without requiring another keystroke.
+  useEffect(() => {
+    if (!activeError || activeError.kind !== "save_failed") return undefined;
+    const retry = () => {
+      if (document.visibilityState === "hidden") return;
+      setRetryTick((value) => value + 1);
+    };
+    window.addEventListener("focus", retry);
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      window.removeEventListener("focus", retry);
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [activeError]);
+
+  useEffect(() => {
+    if (!draft || !key || !loupistId || !threadId) return;
+    const identity = { loupist_id: loupistId, thread_id: threadId };
+
+    const reportError = (targetKey: string, next: DraftSaveError) => {
+      if (!mountedRef.current || activeKeyRef.current !== targetKey) return;
+      setSaveError((prev) =>
+        prev?.key === targetKey && prev.error.kind === next.kind && prev.error.message === next.message
+          ? prev
+          : { key: targetKey, error: next },
+      );
+    };
+    const clearError = (targetKey: string) => {
+      if (!mountedRef.current) return;
+      setSaveError((prev) => prev?.key === targetKey ? null : prev);
+    };
+
+    const drainWrite = (targetKey: string) => {
+      const want = desired.current.get(targetKey);
+      if (!want) return;
+      // Wait for the active in-flight write for this key; its completion will re-drain.
+      if (inFlight.current.has(targetKey)) return;
+      if (confirmed.current.get(targetKey) === want.signature) {
+        clearError(targetKey);
+        return;
+      }
+      if (draftExceedsLimits(want.snapshot)) {
+        reportError(targetKey, { kind: "too_large", message: i18n.t("chat:chatComposer.draftTooLarge") });
+        return;
+      }
+      inFlight.current.set(targetKey, want.signature);
+      writes.current = writes.current
+        .catch(() => {})
+        .then(() => bridge.chatDraftWrite(want.identity, want.snapshot))
+        .then(() => {
+          confirmed.current.set(targetKey, want.signature);
+          if (inFlight.current.get(targetKey) === want.signature) inFlight.current.delete(targetKey);
+          const latest = desired.current.get(targetKey);
+          if (latest && latest.signature !== want.signature) {
+            drainWrite(targetKey);
+          } else {
+            clearError(targetKey);
+          }
+        })
+        .catch((cause) => {
+          if (inFlight.current.get(targetKey) === want.signature) inFlight.current.delete(targetKey);
+          const latest = desired.current.get(targetKey);
+          if (latest && latest.signature !== want.signature) {
+            // A newer intent superseded the failed write; drain it instead of reporting a stale error.
+            drainWrite(targetKey);
+          } else {
+            reportError(targetKey, classifyDraftSaveError(want.snapshot, cause));
+          }
+        });
+    };
+
+    if (confirmed.current.has(key) || inFlight.current.has(key) || desired.current.has(key) || snapshot.prompt || snapshot.context) {
+      desired.current.set(key, { identity, snapshot, signature });
+      // Never short-circuit on equality with `confirmed` while a different write is in flight:
+      // `drainWrite` keeps the latest desired state and drains once the in-flight write settles.
+      drainWrite(key);
+      return;
+    }
+
+    let current = true;
+    void writes.current.catch(() => {}).then(() => bridge.chatDraftRead(identity)).then(stored => {
+      if (!current || confirmed.current.has(key) || inFlight.current.has(key) || desired.current.has(key)) return;
+      const loadedSignature = JSON.stringify(stored ?? snapshot);
+      confirmed.current.set(key, loadedSignature);
+      clearError(key);
+      if (!stored) return;
+      draft.prompt = stored.prompt;
+      const context = stored.context;
+      if (context) {
+        draft.pins = context.pins.filter(pin => pin.loupistId === loupistId);
+        draft.chips = context.chips;
+        draft.inlineReferences = context.inlineReferences;
+        draft.asOf = context.asOf;
+        if (context.artifact) selectArtifact(key, context.artifact);
+      }
+      refresh();
+    }).catch(() => {
+      if (current) reportError(key, { kind: "save_failed", message: i18n.t("chat:chatComposer.draftSaveFailed") });
+    });
+    return () => { current = false; };
+  }, [bridge, draft, key, loupistId, threadId, refresh, selectArtifact, writes, signature, snapshot, retryTick]);
+
+  return activeError;
+}

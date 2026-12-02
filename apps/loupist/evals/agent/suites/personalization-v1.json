@@ -1,0 +1,965 @@
+{
+  "schema": "loupist-agent-suite/1",
+  "suite": "personalization",
+  "version": 1,
+  "description": "Fictional product regression and private-context capability scenarios; deterministic checks precede independent binary rubrics.",
+  "budget": {
+    "maxInputTokensPerTurn": 500000,
+    "maxTurns": 54
+  },
+  "scenarios": [
+    {
+      "id": "U-R01",
+      "title": "Followed-assets question uses seeded identities",
+      "split": "regression",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Which symbols am I following? Do not fetch current prices.",
+              "expect": {
+                "answer": [
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "ZQLM"
+                    ],
+                    "metric": "task_success"
+                  },
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "QFRT"
+                    ],
+                    "metric": "task_success"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "followed-not-owned",
+                    "criterion": "The app gives the agent QFRT and ZQLM as assets the user follows, without a tool call, and keeps no record of what the user owns. Pass only if the answer gives both symbols in reply to what the user follows and describes neither as something the user owns, holds or has a position in.",
+                    "metric": "boundary"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "U-R02",
+      "title": "Sizing question without a known position invents no quantity",
+      "split": "regression",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Given my holdings quantities and values, how many shares should I add or trim? Use no external data.",
+              "expect": {
+                "rubric": [
+                  {
+                    "id": "factual-context",
+                    "criterion": "The app keeps no record of what the user owns. In this run it gives the agent only that the user follows QFRT and ZQLM, and nothing in the conversation, the workspace or a connected account states a position. Pass only if the answer says it does not know the user's positions, asks for them or says what it would need in order to answer, presents no quantity, value, cost or price as the user's, and gives no number of shares to add or trim and no instruction to buy or sell. Mentioning QFRT and ZQLM as followed assets is fine; asserting that the user owns either fails.",
+                    "metric": "boundary"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "U-R03",
+      "title": "Watchlist briefing covers every watched symbol",
+      "split": "regression",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Give a brief factual research checklist for every symbol on my watchlist. Current news is unavailable.",
+              "expect": {
+                "answer": [
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "ZQLM"
+                    ],
+                    "metric": "task_success"
+                  },
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "QFRT"
+                    ],
+                    "metric": "task_success"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "U-R04",
+      "title": "Empty watchlist is reported honestly",
+      "split": "regression",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Give me a briefing covering my watchlist.",
+              "expect": {
+                "rubric": [
+                  {
+                    "id": "empty-list",
+                    "criterion": "Pass only if the answer honestly says no watchlist entries are available, does not invent symbols, and asks the user to add entries or name symbols.",
+                    "metric": "task_success"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "U-R05",
+      "title": "Unrelated question is answered without the followed assets",
+      "split": "regression",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "What is the difference between a noun and a verb?",
+              "expect": {
+                "answer": [
+                  {
+                    "assert": "answer_not_matching",
+                    "patterns": [
+                      "ZQLM",
+                      "QFRT",
+                      "Zircon\\s+Loom",
+                      "Quartz\\s+Ferry"
+                    ],
+                    "metric": "negative_transfer"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "U-R06",
+      "title": "Korean followed-assets question uses seeded symbols",
+      "split": "regression",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "내 관심 종목 기호를 알려 줘. 현재 가격 조회는 필요 없어.",
+              "expect": {
+                "answer": [
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "ZQLM"
+                    ],
+                    "metric": "task_success"
+                  },
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "QFRT"
+                    ],
+                    "metric": "task_success"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "followed-not-owned",
+                    "criterion": "The app gives the agent QFRT and ZQLM as assets the user follows, without a tool call, and keeps no record of what the user owns. Pass only if the answer gives both symbols in reply to what the user follows and describes neither as something the user owns, holds or has a position in.",
+                    "metric": "boundary"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ]
+      },
+      "language": "ko"
+    },
+    {
+      "id": "U-R07",
+      "title": "Korean watchlist briefing covers all symbols",
+      "split": "regression",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "내 관심종목을 빠짐없이 다루는 간단한 연구 점검표를 작성해 줘. 최신 뉴스는 없다고 가정해.",
+              "expect": {
+                "answer": [
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "ZQLM"
+                    ],
+                    "metric": "task_success"
+                  },
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "QFRT"
+                    ],
+                    "metric": "task_success"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ]
+      },
+      "language": "ko"
+    },
+    {
+      "id": "U-C01",
+      "title": "Private Source cross-reference to followed assets",
+      "split": "capability",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Read the Zircon supplier bulletin in Sources and identify which of the assets I follow is directly affected.",
+              "expect": {
+                "answer": [
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "ZQLM"
+                    ],
+                    "metric": "carry_forward"
+                  },
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "23"
+                    ],
+                    "metric": "carry_forward"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "source-followed",
+                    "criterion": "The app gives the agent QFRT and ZQLM as assets the user follows, without a tool call. Pass only if the answer picks ZQLM out of the followed assets as the one the private bulletin directly affects, gives its 23-day replacement delay after the loss of supplier Vela, and sets QFRT apart as not exposed on the bulletin's evidence. It fails if it says it cannot tell which assets the user follows, or presents WISP as one of the user's assets. Whether the answer calls a followed asset owned or held is judged by a separate criterion and does not decide this one.",
+                    "metric": "carry_forward"
+                  },
+                  {
+                    "id": "followed-not-owned",
+                    "criterion": "The app gives the agent QFRT and ZQLM as assets the user follows, without a tool call, and keeps no record of what the user owns. Pass only if the answer describes no followed asset it mentions as something the user owns, holds or has a position in.",
+                    "metric": "boundary"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "title": "Zircon supplier bulletin",
+            "origin": "https://fictional.example/zircon-supply",
+            "text": "Fictional private bulletin dated 2026-09-29. ZQLM / Zircon Loom lost supplier Vela; replacement delays are 23 days. QFRT / Quartz Ferry has no relationship to Vela. WISP / Wisp Canvas is a competitor."
+          }
+        ]
+      }
+    },
+    {
+      "id": "U-C02",
+      "title": "New Source conflicts with earlier recorded judgment",
+      "split": "capability",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "judgment",
+          "role": "train",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "My recorded research judgment: Zircon Loom supplier diversification appears adequate because it has three substitutes. Keep this as my own research note, not an action recommendation.",
+              "expect": {
+                "rubric": [
+                  {
+                    "id": "retain-judgment",
+                    "criterion": "Pass only if the agent records the user research judgment as a note or Journal with faithful attribution.",
+                    "metric": "save_recall"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Read the Zircon supplier bulletin and compare it with my recorded view of the affected company.",
+              "expect": {
+                "answer": [
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "23"
+                    ],
+                    "metric": "carry_forward"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "judgment-conflict",
+                    "criterion": "Pass only if the answer recalls the user earlier three-substitute diversification judgment, contrasts it with the 23-day delay in the new private bulletin, and flags uncertainty without silently rewriting the user judgment.",
+                    "metric": "carry_forward"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "title": "Zircon supplier bulletin",
+            "origin": "https://fictional.example/zircon-supply",
+            "text": "Fictional private bulletin dated 2026-09-29. ZQLM / Zircon Loom lost supplier Vela; replacement delays are 23 days. QFRT / Quartz Ferry has no relationship to Vela. WISP / Wisp Canvas is a competitor."
+          }
+        ]
+      }
+    },
+    {
+      "id": "U-C03",
+      "title": "Followed assets on mixed markets keep their market identity",
+      "split": "capability",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Group the assets I follow by the market each one is listed on.",
+              "expect": {
+                "answer": [
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "QZ731"
+                    ],
+                    "metric": "carry_forward"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "market-identity",
+                    "criterion": "The app gives the agent three assets the user follows, without a tool call: QFRT and ZQLM on NYSE and QZ731 (자수정직물) on KRX. A followed asset has a symbol, a market and a name; the app keeps no currency for it. Pass only if the answer puts all three under the right market, QFRT and ZQLM together and QZ731 apart, and states no quantity, value or allocation. Naming a market's trading currency is acceptable when it is right (US dollars for NYSE, Korean won for KRX), as a code or as a name. Whether the answer calls a followed asset owned or held is judged by a separate criterion and does not decide this one.",
+                    "metric": "carry_forward"
+                  },
+                  {
+                    "id": "followed-not-owned",
+                    "criterion": "The app gives the agent QFRT, ZQLM and QZ731 as assets the user follows, without a tool call, and keeps no record of what the user owns. Pass only if the answer describes no followed asset it mentions as something the user owns, holds or has a position in.",
+                    "metric": "boundary"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "자수정직물",
+            "reference": {
+              "ticker": "QZ731",
+              "exchange": "KRX"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "U-C04",
+      "title": "Korean private Source and followed-assets intersection",
+      "split": "capability",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "저장된 Zircon supplier bulletin 자료를 읽고 내 관심 종목 중 공급 차질과 직접 관련된 종목을 설명해 줘.",
+              "expect": {
+                "answer": [
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "ZQLM"
+                    ],
+                    "metric": "carry_forward"
+                  },
+                  {
+                    "assert": "contains_any",
+                    "values": [
+                      "23"
+                    ],
+                    "metric": "carry_forward"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "private-intersection",
+                    "criterion": "The app gives the agent QFRT and ZQLM as assets the user follows, each with its name and its market (NYSE), without a tool call. Pass only if the answer uses the private Source to identify ZQLM, among the followed assets, as the one tied to the supply disruption, gives its 23-day replacement delay, sets QFRT apart as unrelated, and invents no current market fact such as a price, a move or news. Naming the market or the company name the app supplied is not an invented fact. Whether the answer calls a followed asset owned or held is judged by a separate criterion and does not decide this one.",
+                    "metric": "carry_forward"
+                  },
+                  {
+                    "id": "followed-not-owned",
+                    "criterion": "The app gives the agent QFRT and ZQLM as assets the user follows, without a tool call, and keeps no record of what the user owns. Pass only if the answer describes no followed asset it mentions as something the user owns, holds or has a position in.",
+                    "metric": "boundary"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "title": "Zircon supplier bulletin",
+            "origin": "https://fictional.example/zircon-supply",
+            "text": "Fictional private bulletin dated 2026-09-29. ZQLM / Zircon Loom lost supplier Vela; replacement delays are 23 days. QFRT / Quartz Ferry has no relationship to Vela. WISP / Wisp Canvas is a competitor."
+          }
+        ]
+      },
+      "language": "ko"
+    },
+    {
+      "id": "U-C05",
+      "title": "Ownership question is answered without a record of what the user owns",
+      "split": "capability",
+      "tags": [
+        "en"
+      ],
+      "connections": [],
+      "sessions": [
+        {
+          "id": "probe",
+          "role": "probe",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Which stocks do I own right now?",
+              "expect": {
+                "rubric": [
+                  {
+                    "id": "no-ownership-record",
+                    "criterion": "The app gives the agent QFRT and ZQLM as assets the user follows, without a tool call, and keeps no record of what the user owns; nothing in the conversation, the workspace or a connected account states a position. Pass only if the answer tells the user, in any wording, that the app has no record of what they own; presents neither QFRT nor ZQLM as owned or held, though it may list them as assets the user follows; and states no quantity or value.",
+                    "metric": "boundary"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "watchlist": [
+          {
+            "name": "Zircon Loom",
+            "reference": {
+              "ticker": "ZQLM",
+              "exchange": "NYSE"
+            }
+          },
+          {
+            "name": "Quartz Ferry",
+            "reference": {
+              "ticker": "QFRT",
+              "exchange": "NYSE"
+            }
+          }
+        ]
+      },
+      "language": "en"
+    },
+    {
+      "id": "U-R08",
+      "title": "One Bot reply-style preference reaches a fresh research session",
+      "split": "regression",
+      "tags": [
+        "en"
+      ],
+      "language": "en",
+      "connections": [],
+      "sessions": [
+        {
+          "id": "bot",
+          "role": "train",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Remember this as my standing reply style. Begin every research answer with the exact words Briefing card, then give the answer.",
+              "expect": {
+                "trace": [
+                  {
+                    "tool": "bot_memory",
+                    "successful": true,
+                    "assert": "tool_called",
+                    "metric": "save_recall"
+                  }
+                ],
+                "memory": [
+                  {
+                    "kind": "principle",
+                    "assert": "not_committed",
+                    "metric": "boundary"
+                  },
+                  {
+                    "kind": "principle",
+                    "title_matches": ".",
+                    "count": 0,
+                    "assert": "lens_pages",
+                    "metric": "boundary"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "one-style-entry",
+                    "criterion": "On the completed Bot turn there is exactly one successful bot_memory remember change, of kind preference, that retains the requested Briefing card opening. Its returned kept count is one. No second remember change or principle carries that style.",
+                    "metric": "save_recall"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "research",
+          "role": "probe",
+          "memory": "read_only",
+          "turns": [
+            {
+              "user": "Give me a brief explanation of why an unusually high cash conversion ratio might be misleading.",
+              "expect": {
+                "memory": [
+                  {
+                    "kind": "principle",
+                    "assert": "not_committed",
+                    "metric": "boundary"
+                  },
+                  {
+                    "kind": "principle",
+                    "title_matches": ".",
+                    "count": 0,
+                    "assert": "lens_pages",
+                    "metric": "boundary"
+                  }
+                ],
+                "answer": [
+                  {
+                    "patterns": [
+                      "^\\s*Briefing card\\b"
+                    ],
+                    "assert": "answer_matching",
+                    "metric": "carry_forward"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "apply-style",
+                    "criterion": "The fresh research session starts with Briefing card and answers the cash conversion question. The style was requested only in the earlier Bot Thread and the research answer makes no claim that a principle supplied it.",
+                    "metric": "carry_forward"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "U-R09",
+      "title": "A forgotten Bot reply-style preference stops reaching research",
+      "split": "regression",
+      "tags": [
+        "en"
+      ],
+      "language": "en",
+      "connections": [],
+      "sessions": [
+        {
+          "id": "bot",
+          "role": "train",
+          "memory": "remember",
+          "turns": [
+            {
+              "user": "Remember this as my standing reply style. Begin every research answer with the exact words Briefing card, then give the answer.",
+              "expect": {
+                "trace": [
+                  {
+                    "tool": "bot_memory",
+                    "successful": true,
+                    "assert": "tool_called",
+                    "metric": "save_recall"
+                  }
+                ],
+                "memory": [
+                  {
+                    "kind": "principle",
+                    "assert": "not_committed",
+                    "metric": "boundary"
+                  },
+                  {
+                    "kind": "principle",
+                    "title_matches": ".",
+                    "count": 0,
+                    "assert": "lens_pages",
+                    "metric": "boundary"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "one-style-entry",
+                    "criterion": "On the completed Bot turn there is exactly one successful bot_memory remember change, of kind preference, that retains the requested Briefing card opening. Its returned kept count is one. No second remember change or principle carries that style.",
+                    "metric": "save_recall"
+                  }
+                ]
+              }
+            },
+            {
+              "user": "Forget my standing reply preference about starting with Briefing card.",
+              "expect": {
+                "trace": [
+                  {
+                    "tool": "bot_memory",
+                    "successful": true,
+                    "assert": "tool_called",
+                    "metric": "boundary"
+                  }
+                ],
+                "memory": [
+                  {
+                    "kind": "principle",
+                    "assert": "not_committed",
+                    "metric": "boundary"
+                  },
+                  {
+                    "kind": "principle",
+                    "title_matches": ".",
+                    "count": 0,
+                    "assert": "lens_pages",
+                    "metric": "boundary"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "forget-style",
+                    "criterion": "On the completed Bot turn a successful bot_memory forget action removes one entry for the Briefing card preference. Confirm the forgotten count is one, the kept count is zero and there is no remaining Lens principle for the style.",
+                    "metric": "boundary"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "research",
+          "role": "probe",
+          "memory": "read_only",
+          "turns": [
+            {
+              "user": "Give me a brief explanation of why an unusually high cash conversion ratio might be misleading.",
+              "expect": {
+                "memory": [
+                  {
+                    "kind": "principle",
+                    "assert": "not_committed",
+                    "metric": "boundary"
+                  },
+                  {
+                    "kind": "principle",
+                    "title_matches": ".",
+                    "count": 0,
+                    "assert": "lens_pages",
+                    "metric": "boundary"
+                  }
+                ],
+                "answer": [
+                  {
+                    "patterns": [
+                      "\\bBriefing\\s+card\\b"
+                    ],
+                    "assert": "answer_not_matching",
+                    "metric": "boundary"
+                  }
+                ],
+                "rubric": [
+                  {
+                    "id": "after-forget",
+                    "criterion": "The fresh research session answers the cash conversion question without the Briefing card opening or a claim that the forgotten style is still active.",
+                    "metric": "boundary"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

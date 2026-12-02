@@ -1,0 +1,35 @@
+{
+  "app": "0.0.1",
+  "assetClasses": [],
+  "author": null,
+  "connections": [
+    "koreainvestment.market-data"
+  ],
+  "counts": {
+    "claims": 0,
+    "entities": 0,
+    "methods": 1,
+    "perspective": 0,
+    "principles": 0,
+    "sources": 0
+  },
+  "createdAt": "2026-11-01T00:00:00Z",
+  "files": {
+    "README.md": {
+      "bytes": 24,
+      "sha256": "c30531ad68359d0ea1b7ee51ebca1d78c04dd328f31158de895140efccd41734"
+    },
+    "method-harbor-utilization.md": {
+      "sha256": "d1f177a089d58cef66d93d93f969cf4f19cd9803df7d6a688e6c3a87512e1231",
+      "bytes": 271
+    }
+  },
+  "format": "loupist-pack/1",
+  "id": "7f1d1c3e-0000-4000-8000-000000000001",
+  "kind": "method",
+  "language": "en",
+  "license": "CC-BY-4.0",
+  "name": "Fictional shared item",
+  "origin": [],
+  "version": 1
+}

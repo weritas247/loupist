@@ -1,0 +1,10 @@
+{
+  "channel": "beta",
+  "macos_signing": {
+    "mode": "developer-id",
+    "team_id": "FX2J28HNK6",
+    "certificate_common_name": null,
+    "certificate_sha1": null,
+    "certificate_sha256": null
+  }
+}
